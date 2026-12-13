@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
 import { chatModelNamesOf } from "../../../services/providerConnectionService";
@@ -52,7 +52,7 @@ export interface ProviderModelBindingsInput {
 }
 
 export function useProviderModelBindings(input: ProviderModelBindingsInput) {
-    const { t } = useI18n();
+    const t = useT();
 
     function parseMap<T>(source?: string): Record<string, T> {
         if (!source) return {};

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus, Trash2 } from "@lucide/vue";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -11,7 +11,7 @@ import {
     type ManifestStorageRoot,
 } from "../../services/instanceManifest";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = defineProps<{
     roots: ManifestStorageRoot[];

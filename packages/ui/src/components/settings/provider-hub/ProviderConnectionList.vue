@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { AlertTriangle } from "@lucide/vue";
 import ProviderConnectionDetail from "../ProviderConnectionDetail.vue";
 import ProviderConnectionDiscriminator from "../ProviderConnectionDiscriminator.vue";
@@ -97,7 +97,7 @@ const emit = defineEmits<{
     ];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const detailRef = ref<InstanceType<typeof ProviderConnectionDetail> | null>(null);
 const defaultConnection = props.state.defaultConnection ?? ({ id: "" } as ProviderConnection);
 defineExpose({ focusCredential: () => detailRef.value?.focusCredential() });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { AlertTriangle, MoreHorizontal } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
@@ -66,8 +66,8 @@ const emit = defineEmits<{
     "pull-models": [];
 }>();
 
-const { t } = useI18n();
-const { statusLabel, statusClass, formatVerifiedAt } = createProviderHubLabels(t);
+const t = useT();
+const { statusLabel, statusClass, formatVerifiedAt } = createProviderHubLabels(widenTranslate(t));
 
 type CredentialChoice = "keep" | "bind" | "inline";
 interface ResourceLimits {
@@ -105,7 +105,7 @@ const discoveryOptions = computed<
     { value: "curated", label: t("settings.providerHub.discoveryCurated") },
     { value: "manual", label: t("settings.providerHub.discoveryManual") },
 ]);
-const proxyOptions = computed(() => providerProxyOptions(t));
+const proxyOptions = computed(() => providerProxyOptions(widenTranslate(t)));
 const discoveryLabel = computed(
     () =>
         discoveryOptions.value.find((option) => option.value === draft.modelDiscovery)?.label ??
@@ -113,7 +113,7 @@ const discoveryLabel = computed(
 );
 const providerName = computed(() => props.provider?.displayName ?? props.connection.providerId);
 const typeSummary = computed(() =>
-    formatApiType(props.connection.apiTypeId, props.connection.apiTypeVersion, t),
+    formatApiType(props.connection.apiTypeId, props.connection.apiTypeVersion, widenTranslate(t)),
 );
 const credentialRequired = computed(() => {
     const credential = props.provider?.credential;

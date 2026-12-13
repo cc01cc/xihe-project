@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../ui/dialog/Dialog.vue";
@@ -30,7 +30,7 @@ const emit = defineEmits<{
     linked: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const connections = ref<ProviderConnection[]>([]),
     loading = ref(false),
     linkingId = ref<string | null>(null),

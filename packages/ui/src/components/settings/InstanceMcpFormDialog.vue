@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 import type { InstanceCredential, InstanceMcpServer } from "../../services/instanceResources";
 import { Button } from "../ui/button";
@@ -35,7 +35,7 @@ const emit = defineEmits<{
     save: [InstanceMcpFormPayload];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 /** 「不引用凭据」的哨兵值：reka 的 SelectItem 不接受空串（空串 = 清空选中）。 */
 const NO_CREDENTIAL = "__none__";

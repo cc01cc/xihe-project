@@ -16,7 +16,7 @@
  */
 import { computed, onMounted, ref } from "vue";
 import type { AcceptableValue } from "reka-ui";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -62,7 +62,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ "update:modelValue": [value: AgentModelBindingDraft] }>();
 
-const { t } = useI18n();
+const t = useT();
 const configStore = useConfigStore();
 const providerDefs = ref<ProviderDefinition[]>([]);
 const loading = ref(false);

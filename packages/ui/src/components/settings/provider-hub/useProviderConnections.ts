@@ -1,5 +1,5 @@
 import { computed, type ComputedRef, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
@@ -119,7 +119,7 @@ export interface UseProviderConnectionsInput {
 }
 
 export function useProviderConnections(input: UseProviderConnectionsInput) {
-    const { t } = useI18n();
+    const t = useT();
     const route = useRoute(),
         router = useRouter();
 
@@ -296,14 +296,14 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
 
     const formOps = createProviderConnectionFormOps({
         input,
-        t,
+        t: widenTranslate(t),
         loadCredentialOptions,
     });
     const { closeForm, validateForm } = formOps;
 
     const persistence = createProviderConnectionPersistence({
         input,
-        t,
+        t: widenTranslate(t),
         validateForm,
         load,
         closeForm,

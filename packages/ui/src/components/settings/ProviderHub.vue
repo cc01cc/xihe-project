@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ProviderConnectionDetail from "./ProviderConnectionDetail.vue";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { createProviderHubLabels, createVerifyTimeoutWatcher } from "./providerHubUx";
 import { request } from "../../composables/api";
 import { toast } from "vue-sonner";
@@ -74,8 +74,8 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 
-const { t } = useI18n();
-const { statusLabel, statusClass } = createProviderHubLabels(t);
+const t = useT();
+const { statusLabel, statusClass } = createProviderHubLabels(widenTranslate(t));
 
 /**
  *  L1 pilot: options for the `Select` that replaced the native select
@@ -85,7 +85,7 @@ const { statusLabel, statusClass } = createProviderHubLabels(t);
  * `SelectValue` slot — one source for both the options and the closed state.
  */
 const discoveryOptions = computed<ReturnType<typeof providerHubDiscoveryOptions>>(() =>
-    providerHubDiscoveryOptions(t),
+    providerHubDiscoveryOptions(widenTranslate(t)),
 );
 
 /** `modelDiscovery` 是 CP 机器值（curated/...），展示必须走同一份选项标签。 */
@@ -292,7 +292,7 @@ const {
     modelsError,
     paramDrafts,
     storedModelParams,
-    t,
+    t: widenTranslate(t),
     loadModels: () => loadModelsDelegate(),
 });
 watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
@@ -411,7 +411,7 @@ const {
     propsReadonly: computed(() => props.readonly),
     propsScope: props.scope,
     workspaceId: props.workspaceId,
-    t,
+    t: widenTranslate(t),
     statusLabel,
     providers,
     connections,

@@ -4,7 +4,7 @@
  * 标题带行数；展开后才挂 `ContextModelOverrides`，未展开时不渲染空表与保存按钮。
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import ContextModelOverrides from "./ContextModelOverrides.vue";
 import { parseObjectValue } from "./contextPolicyForm";
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const rows = computed(() => Object.keys(parseObjectValue(props.modelsRaw)).length);
 </script>
 

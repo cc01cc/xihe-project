@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Eye, Pencil, Trash2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -36,7 +36,7 @@ const emit = defineEmits<{
     changed: [];
 }>();
 
-const { t } = useI18n(),
+const t = useT(),
     store = useCredentialsStore();
 
 const confirmingDelete = ref(false),
@@ -77,7 +77,7 @@ async function startDelete() {
         const result = await api.getCredentialReferences(props.credential.id);
         references.value = result.references;
     } catch (e) {
-        deleteError.value = credentialErrorText(e, t);
+        deleteError.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load credential references", e);
         }
@@ -96,7 +96,7 @@ async function confirmDelete() {
         emit("changed");
         emit("close");
     } catch (e) {
-        deleteError.value = credentialErrorText(e, t);
+        deleteError.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Credential delete failed", e);
         }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Info, Plug, Plus } from "@lucide/vue";
 
@@ -45,7 +45,7 @@ import { Alert, AlertDescription } from "../ui/alert";
  * <p>权限：五个端点都要求 `cap:instance:admin`，GET 也不例外；非管理员不取数、不渲染管理面。</p>
  * <p>动作：列表 / 注册 / 编辑 / 删除 / 探测；名称是资源身份，注册后不可改名。</p>
  */
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 const canManage = computed(() => auth.hasInstanceAdminCapability);
@@ -78,7 +78,7 @@ const {
     loadNodeRuntime,
     loadNodeProxy,
 } = runtime;
-const labels = createInstanceMcpLabels(t, credentialOptions, probeResults);
+const labels = createInstanceMcpLabels(widenTranslate(t), credentialOptions, probeResults);
 
 const countLabel = computed(() =>
     t("settings.instanceResources.mcp.count", { count: servers.value.length }),

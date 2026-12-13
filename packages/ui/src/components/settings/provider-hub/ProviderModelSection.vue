@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { DisclosureChevron } from "../../ui/disclosure";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import type { ModelPricing } from "../../../types/provider";
@@ -73,7 +73,7 @@ const emit = defineEmits<{
     "update-param": [model: string, field: keyof ProviderModelParamsDraft, value: string | number];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>
@@ -151,7 +151,7 @@ const { t } = useI18n();
                             <dd>
                                 {{
                                     formatModalities(
-                                        t,
+                                        widenTranslate(t),
                                         props.lookup.activeModelDetails[model]?.inputModalities,
                                     )
                                 }}
@@ -164,7 +164,7 @@ const { t } = useI18n();
                             <dd>
                                 {{
                                     formatModalities(
-                                        t,
+                                        widenTranslate(t),
                                         props.lookup.activeModelDetails[model]?.outputModalities,
                                     )
                                 }}
@@ -177,7 +177,7 @@ const { t } = useI18n();
                             <dd>
                                 {{
                                     formatTokenCount(
-                                        t,
+                                        widenTranslate(t),
                                         props.lookup.activeModelDetails[model]?.contextWindowTokens,
                                     )
                                 }}
@@ -190,7 +190,7 @@ const { t } = useI18n();
                             <dd>
                                 {{
                                     formatTokenCount(
-                                        t,
+                                        widenTranslate(t),
                                         props.lookup.activeModelDetails[model]?.maxOutputTokens,
                                     )
                                 }}
@@ -203,7 +203,7 @@ const { t } = useI18n();
                             <dd>
                                 {{
                                     formatPricing(
-                                        t,
+                                        widenTranslate(t),
                                         props.lookup.activeModelDetails[model]?.pricing,
                                     )
                                 }}

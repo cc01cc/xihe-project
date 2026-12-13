@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     type ApiPreset,
     type ApiPresetAtom,
@@ -52,7 +52,7 @@ const emit = defineEmits<{
     submit: [payload: ApiPresetWrite];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const name = ref(""),
     displayName = ref(""),

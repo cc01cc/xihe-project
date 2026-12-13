@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useSessionStore } from "../../stores/session";
 import { ArrowLeft } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
@@ -9,7 +9,7 @@ import { workspaceSessionPath, workspacePath } from "../../lib/routes";
 import { Button } from "../ui/button";
 
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
 const sessionStore = useSessionStore(),
     auth = useAuthStore();
 

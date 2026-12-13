@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { BookOpen, Globe2, KeyRound, Plus, RefreshCw, ShieldAlert, Terminal } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
@@ -113,7 +113,7 @@ const emit = defineEmits<{
     installRuntime: [entryId: string, defaultEnabled: boolean];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const entries = ref<CatalogEntry[]>([]);
 const loading = ref(false);

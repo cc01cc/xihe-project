@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus, RefreshCw } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "../../ui/button";
@@ -31,7 +31,7 @@ const props = defineProps<{
     ownerType?: CredentialOwnerType;
 }>();
 
-const { t } = useI18n(),
+const t = useT(),
     store = useCredentialsStore(),
     auth = useAuthStore();
 

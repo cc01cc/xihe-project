@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import BaseModal from "../shared/BaseModal.vue";
 
@@ -19,7 +19,7 @@ export interface ImportData {
     messageCount: number;
 }
 
-const { t } = useI18n();
+const t = useT();
 const showModal = ref(false),
     importData = ref<ImportData | null>(null),
     previewError = ref<string | null>(null);

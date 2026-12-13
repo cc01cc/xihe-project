@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 
 import { request } from "../../composables/api";
@@ -72,7 +72,7 @@ export function useInstanceMcpRuntime(deps: {
     canManage: ComputedRef<boolean>;
     credentialOptions: Ref<InstanceCredential[]>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
 
     const nodeRuntime = ref<ManagedNodeRuntimeStatus | null>(null);
     const nodeRuntimeCause = ref<unknown>(null);
@@ -120,7 +120,11 @@ export function useInstanceMcpRuntime(deps: {
         return "outline";
     });
     const nodeRuntimeActionFailure = computed(() =>
-        presentCauseError(t, nodeRuntimeCause.value, t("settings.instanceResources.actionFailed")),
+        presentCauseError(
+            widenTranslate(t),
+            nodeRuntimeCause.value,
+            t("settings.instanceResources.actionFailed"),
+        ),
     );
 
     function nodeProxySourceLabel(source: string): string {

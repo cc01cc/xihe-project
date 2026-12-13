@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ProviderConnection } from "../../types/providerConnection";
 import { probeTemplate, type TemplateProbeResult } from "../../services/apiRequestTemplates";
 import { logger } from "../../lib/logger";
@@ -27,7 +27,7 @@ const props = defineProps<{
     /** 已加载的连接全集；本组件负责按 apiType 过滤，父组件不做二次筛选。 */
     connections: ProviderConnection[];
 }>();
-const { t } = useI18n();
+const t = useT();
 
 const probeConnectionId = ref("");
 const probeModel = ref("");

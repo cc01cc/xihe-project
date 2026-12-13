@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../ui/button";
@@ -31,7 +31,7 @@ const emit = defineEmits<{
     changed: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const CREDENTIAL_USE_ACTION = "credential_use",
     CREDENTIAL_RESOURCE_PREFIX = "credential:";
@@ -66,7 +66,7 @@ async function loadWorkspaces() {
         const result = await api.listWorkspaces();
         workspaces.value = Array.isArray(result) ? result : [];
     } catch (e) {
-        error.value = credentialErrorText(e, t);
+        error.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load workspaces for credential bindings", e);
         }
@@ -83,7 +83,7 @@ async function loadAgents() {
         agents.value = Array.isArray(result) ? result : [];
     } catch (e) {
         agents.value = [];
-        error.value = credentialErrorText(e, t);
+        error.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load workspace agents for credential bindings", e);
         }
@@ -110,7 +110,7 @@ async function apply(bound: boolean) {
         await loadAgents();
         emit("changed");
     } catch (e) {
-        error.value = credentialErrorText(e, t);
+        error.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Credential binding update failed", e);
         }

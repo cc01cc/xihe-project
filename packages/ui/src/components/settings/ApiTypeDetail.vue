@@ -7,7 +7,7 @@
  * `--write-baseline` 对它直接 `E_ABSORB_OVER_ERROR`（超 error 只能拆小），故走「搬出行」而不是「涨行」。
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatApiTypeTechnical } from "../../lib/apiTypeLabels";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 
@@ -22,7 +22,7 @@ const props = withDefaults(
     { showType: true },
 );
 
-const { t } = useI18n();
+const t = useT();
 const inputType = computed(() =>
     props.inputTypes.find(
         (item) =>

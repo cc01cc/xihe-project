@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import {
     api,
     type ApiAdminUser,
@@ -42,7 +42,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ notice: [message: string]; dirty: [boolean] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const scope = ref<ApiBindingScope>("instance"),
     scopeId = ref<string>("");
@@ -217,7 +217,7 @@ async function load() {
         bindingSet.value = null;
         rows.value = [];
         driftBySubject.value = {};
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         loading.value = false;
     }
@@ -232,7 +232,7 @@ async function searchSubjects() {
         // The list is a convenience; a UUID can still be pasted by hand.
         logger.warn("Failed to search users for bindings", cause);
         subjectResults.value = [];
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         subjectSearching.value = false;
     }
@@ -283,7 +283,7 @@ async function save() {
         await refreshDrift();
         emit("notice", t("settings.presetsBindingsSaved", { count: next.bindings.length }));
     } catch (cause) {
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         saving.value = false;
     }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import { api, type ApiWorkspaceMember, type WorkspaceAgentBinding } from "../../composables/api";
 import { logger } from "../../lib/logger";
@@ -21,7 +21,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
-const { t } = useI18n();
+const t = useT();
 const route = useRoute();
 
 const DELIVERY_TOKENS = ["to", "cc", "mention_only"] as const;

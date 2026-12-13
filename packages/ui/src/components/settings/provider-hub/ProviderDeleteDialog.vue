@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import AlertDialog from "../../ui/alert-dialog/AlertDialog.vue";
 import AlertDialogContent from "../../ui/alert-dialog/AlertDialogContent.vue";
 import AlertDialogDescription from "../../ui/alert-dialog/AlertDialogDescription.vue";
@@ -22,7 +22,7 @@ const emit = defineEmits<{
     confirm: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

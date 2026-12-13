@@ -6,7 +6,7 @@
  * 本组件只承载 ProviderHub + 来源摘要，保存与 dirty 汇总仍由父组件统一收口 —— 抽的是版式，
  * 不是数据流（ProviderHub 自己走既有 PUT 面，父组件只接 dirty）。</p>
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import ProviderHub from "./ProviderHub.vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 
@@ -18,7 +18,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ dirty: [boolean] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

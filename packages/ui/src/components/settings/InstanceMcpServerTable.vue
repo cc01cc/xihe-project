@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Pencil, Radar, Trash2 } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 
@@ -16,7 +16,7 @@ defineProps<{
     labels: ReturnType<typeof createInstanceMcpLabels>;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const emit = defineEmits<{
     edit: [server: InstanceMcpServer];

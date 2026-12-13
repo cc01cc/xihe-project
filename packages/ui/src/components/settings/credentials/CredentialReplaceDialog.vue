@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Eye, EyeOff } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -33,7 +33,7 @@ const emit = defineEmits<{
     replaced: [];
 }>();
 
-const { t } = useI18n(),
+const t = useT(),
     store = useCredentialsStore();
 
 const token = ref(""),
@@ -84,7 +84,7 @@ async function submit() {
         emit("replaced");
         emit("close");
     } catch (e) {
-        serverErrors.value = { __form: credentialErrorText(e, t) };
+        serverErrors.value = { __form: credentialErrorText(e, widenTranslate(t)) };
         if (!(e instanceof ApiError)) {
             logger.warn("Credential replace failed", e);
         }

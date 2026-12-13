@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogTitle from "../../ui/dialog/DialogTitle.vue";
@@ -27,14 +27,14 @@ const emit = defineEmits<{
     select: [provider: ProviderDefinition];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const searchModel = computed({
     get: () => props.search,
     set: (value: string) => emit("update:search", value),
 });
 
-const discoveryOptions = computed(() => providerHubDiscoveryOptions(t));
+const discoveryOptions = computed(() => providerHubDiscoveryOptions(widenTranslate(t)));
 
 const selectableProviders = computed(() => {
     const query = props.search.trim().toLowerCase();
@@ -57,7 +57,7 @@ const pickerGroups = computed(() => {
         ];
     for (const label of labels) {
         const items = selectableProviders.value.filter(
-            (provider) => pickerGroupLabel(t, provider) === label,
+            (provider) => pickerGroupLabel(widenTranslate(t), provider) === label,
         );
         if (items.length > 0) groups.push({ label, items });
     }
@@ -117,7 +117,7 @@ const pickerGroups = computed(() => {
                                 {{ provider.description || provider.displayName }}
                             </span>
                             <span class="mt-0.5 block text-xs text-muted-foreground">
-                                {{ adapterLabel(t, provider) }} ·
+                                {{ adapterLabel(widenTranslate(t), provider) }} ·
                                 {{ discoveryLabelOf(discoveryOptions, provider.modelDiscovery) }}
                             </span>
                             <span

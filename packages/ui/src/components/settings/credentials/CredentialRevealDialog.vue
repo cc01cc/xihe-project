@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Copy, Eye, EyeOff } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -29,7 +29,7 @@ const emit = defineEmits<{
     close: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const AUTO_HIDE_SECONDS = 30;
 
@@ -99,7 +99,7 @@ async function submit() {
         startAutoHide();
     } catch (e) {
         password.value = "";
-        error.value = credentialRevealErrorText(e, t);
+        error.value = credentialRevealErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Credential reveal failed", e);
         }

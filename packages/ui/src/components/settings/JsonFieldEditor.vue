@@ -20,7 +20,7 @@
  * 格式化（含只读/内置模板），用户自己敲键的回灌不重排（否则每敲一个字符都被重排 + 报错刷屏）。
  */
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -63,7 +63,7 @@ const emit = defineEmits<{
     "update:modelValue": [value: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const host = ref<HTMLElement | null>(null);
 /** 非法 JSON 的解析错误（判据 ②：提示，但**绝不改写原文**）。 */
