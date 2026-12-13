@@ -45,7 +45,7 @@ Both entries also carry many links relative to the repository root, so a symlink
 (the file's own directory vs the repository root).
 
 The documentation site homepage **does not reuse either README**: it is served by a separate overview page.
-Neither README is scanned into the site, carries frontmatter, or participates in `check:dev-i18n-drift` page pairing.
+Neither README is scanned into the site, carries frontmatter, or participates in any cross-language page-pairing check (there is no `check:dev-i18n-drift` gate; pairing is reviewed by hand).
 
 Package READMEs are real files too: `packages/*/README.md` (Chinese) and `packages/*/README.en.md`
 (English) are **one-off copies** of `docs/i18n/{lang}/packages/*/README.md`, without frontmatter.
@@ -174,7 +174,7 @@ The "Diagrams" line in §6 becomes executable here: **Mermaid by default**— st
 
 1. **Script-generated**: coordinates come from a script; never hand-write `path` / `rect` coordinates — hand-written ones drift into dangling segments, off-centre layouts and line ends poking into boxes (the old DEV-001 diagram is the example).
 2. **Geometry-checked**: before committing, validate line endpoints and node bounding boxes — no dangling start/end points, no clipping, no overlaps; keep the checker script and its readings as evidence.
-3. **Both languages in the same batch**: zh and en in one change (labels localised too), otherwise the heading pairing in `check:dev-i18n-drift` gains hits.
+3. **Both languages in the same batch**: zh and en in one change (labels localised too), otherwise the zh/en heading pairing drifts and nothing flags it (there is no automated pairing gate).
 
 **Image sources**: Mermaid stays the default; when a bitmap is needed, use a relative path (`![](./assets/x.png)`), which the EW doc-site importer publishes at import time — "local relative path + publish on import" is the user's 2026-11-22 decision, so embedding every image inside the `.md` is no longer required. Labels still come only from the owning document's name table (for example DEV-010 §10.1.1), and both languages ship together.
 

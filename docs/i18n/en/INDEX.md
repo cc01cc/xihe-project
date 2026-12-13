@@ -60,7 +60,9 @@ General-purpose multi-agent collaboration platform.
 
 ### Chinese-only guides (not translated yet)
 
-These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. Where an English page needs one, it links to the Chinese file with a `(zh)` marker instead of keeping a stale English stub — that is the convention this tree follows (see DEV-033 and DEV-034 for examples). Gap census, per-document decisions and the translation backlog are recorded in `plans/-XH-api-contract-docs/evidence/en-docs-gap.md`.
+These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. Where an English page needs one, it links to the Chinese file with a `(zh)` marker instead of keeping a stale English stub — that is the convention this tree follows (see DEV-033 and DEV-034 for examples). Gap census and per-document decisions live in this index itself: every Chinese-only guide must be
+listed below, and there is no automated cross-language drift gate (a proposed `check:dev-i18n-drift`
+was never built), so keeping this list true is a review duty.
 
 - [DEV-003: Configuration Management](../zh-Hans/DEV-003-config-management.md)
 - [DEV-012: UI/UX Reference Projects](../zh-Hans/DEV-012-ui-ux-references.md)

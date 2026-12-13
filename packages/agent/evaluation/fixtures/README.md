@@ -40,7 +40,7 @@ remote 路线有两条硬约束：
 1. `PUT /api/v1/workspaces/{id}/mcp-config` 对 remote 条目只保留 `url`，headers 被丢弃；
 2. Runtime 的 `remote_mcp` 强制非空 Bearer，token 只能来自 CP 的 OAuth broker。
 
-所以绑定时走与 UI e2e 相同的 OAuth 路径（`packages/xhkit/src/e2e-host.mts` 的 `XIHE_FAKE_MCP_*`
+所以绑定时走与 UI e2e 相同的 OAuth 路径（原 `packages/xhkit/src/e2e-host.mts`，xhkit 包已退役；现入口是 `packages/xihe-cli` 的 host E2E 的 `XIHE_FAKE_MCP_*`
 配合 `fake-oauth-server.mjs`）。不要试图在 `mcpServers` 里塞 `headers`。
 
 ## 3. 确定性 lane

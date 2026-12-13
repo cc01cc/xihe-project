@@ -110,7 +110,9 @@ the same batch when adding an apiType. Evidence:
 
 ## 8. Test and Build Identity Debt
 
-`test:cp:baseline` still requires `test:cp` to run first, then the baseline separately.
+There is no `test:cp:baseline` task any more (it was removed with the known-red baseline in 2026-12):
+`mise run lint:cp` is `mvn checkstyle:check` plus `scripts/gates/check-cp-baseline.mts --checkstyle`,
+which only reconciles the `<!-- baseline: -->` checkstyle exemptions (currently zero entries).
 Build identity needs both a sidecar next to the jar and a tree hash.
 
 Read-only stage reports drift. Old jars without a manifest use content criteria.

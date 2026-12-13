@@ -52,7 +52,7 @@ The MCP logical endpoint has **no protocol session**: CP neither issues nor acce
 | L3 | Agent → CP internal API | Agent → CP | `XIHE_AGENT_API_TOKEN` | `InternalTokenFilter` | 401 / 403 |
 | L4 | CP → Runtime internal API | CP → Runtime | `XIHE_RUNTIME_INBOUND_TOKEN` | `has_runtime_service_auth` | 401 `AUTHORIZATION_REQUIRED` |
 | L5 | Runtime → CP (Channel WS upgrade) | Runtime → CP | `XIHE_RUNTIME_SERVICE_TOKEN` | `ChannelHandshakeInterceptor` | Handshake rejected |
-| L6 | Runtime → upstream remote MCP server | Runtime → external | That server's own OAuth / resource credential | `runtime/src/remote_mcp.rs` | Decided upstream |
+| L6 | Runtime → upstream remote MCP server | Runtime → external | That server's own OAuth / resource credential | `packages/runtime/src/remote_mcp/mod.rs` | Decided upstream |
 | L7 | User → third-party OAuth provider | Browser → external | Authorization Code + PKCE | `OAuthController` / `OAuthTokenBroker` | Callback error page |
 | L8 | Administrator / operator → CP credential rotation | → CP | `XIHE_OPERATOR_TOKEN` or administrator JWT | `CredentialOperatorTokenFilter` + `SecurityConfig` | 401 / 403 |
 

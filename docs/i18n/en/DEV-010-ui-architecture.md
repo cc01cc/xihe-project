@@ -469,7 +469,8 @@ Among the three items below, anything still marked **pending** must not be decid
 ### 10.7 Existing wording to align (in batches)
 
 This contract takes effect 2026-11-10; **existing prose is deliberately left untouched in this change** (a four-edit change must not become a twenty-edit change). The following spots still use
-    unqualified wording; align them from this list in a later batch and run `mise run lint:links` in the same batch:
+    unqualified wording; align them from this list in a later batch. There is no link-checking gate
+(`mise run lint:links` was retired), so the alignment has to be done by hand and reviewed:
 
 | Where (line numbers as of this change) | Current wording | Suggested naming |
 | --- | --- | --- |

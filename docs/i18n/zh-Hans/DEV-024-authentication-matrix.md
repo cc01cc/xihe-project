@@ -33,7 +33,7 @@ tags:
 | L3 | Agent → CP 内部 API | `XIHE_AGENT_API_TOKEN` | `InternalTokenFilter` |
 | L4 | CP → Runtime 内部 API | `XIHE_RUNTIME_INBOUND_TOKEN` | `has_inbound_auth` |
 | L5 | Runtime → CP 通道升级 | `XIHE_RUNTIME_SERVICE_TOKEN` | `ChannelHandshakeInterceptor` |
-| L6 | Runtime → 上游远程 MCP | 该 server 自己的 OAuth | `runtime/src/remote_mcp.rs` |
+| L6 | Runtime → 上游远程 MCP | 该 server 自己的 OAuth | `packages/runtime/src/remote_mcp/mod.rs` |
 | L7 | 用户 → 第三方 OAuth | Authorization Code + PKCE | `OAuthController` / `OAuthTokenBroker` |
 | L8 | operator → 密钥轮换面 | `XIHE_OPERATOR_TOKEN` 或管理员 JWT | `CredentialOperatorTokenFilter` |
 

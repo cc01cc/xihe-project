@@ -34,7 +34,7 @@ research/      # 选型调研与外部资料笔记
 ## 双语节奏（三阶段）
 
 en 镜像要求随阶段变化，不是恒定「同批双语」。
-缺口用 `check:dev-i18n-drift --coverage` 度量。
+缺口**没有自动门度量**（`check:dev-i18n-drift` 从未建成）：单侧文档必须登记在 `i18n/en/INDEX.md`，由评审兜住。
 发布口径以工作区验收记录为准。
 
 - **MVP 前（现行）**：`zh-Hans/` 是唯一写作语言。改文档只改中文，**不要求同批改 en**；
@@ -52,7 +52,7 @@ en 镜像要求随阶段变化，不是恒定「同批双语」。
 ## 与其他层的关系
 
 - 契约正文的唯一权威是 `../spec/`；本目录只能指向，不能复制出第二份有冲突的正文。
-- 文档索引见 `i18n/zh-Hans/INDEX.md`；跨语言一致性由 `check:dev-i18n-drift` 守。
+- 文档索引见 `i18n/zh-Hans/INDEX.md`；跨语言一致性**没有自动守卫**（`check:dev-i18n-drift` 未实现），靠 `i18n/en/INDEX.md` 登记 + 评审。
 
 ## Where to Look
 

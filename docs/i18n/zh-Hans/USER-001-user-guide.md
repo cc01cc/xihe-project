@@ -31,7 +31,8 @@ mise run setup    # 安装各模块依赖
 **启动**：`mise run dev` 先起并等待 PostgreSQL，再并行起 CP / Agent / Runtime / UI，
 然后浏览器打开 `http://localhost:12630`（stack-1）。
 它不导入 `config.import.local.jsonc`；需要时在 CP 就绪后跑 `mise run dev:import-config`。
-`mise run dev:status` 查看服务状态，`mise run dev:stop` 停栈，`mise run reset-admin` 重置本地开发管理员密码。
+`mise run dev` 的前台输出就是服务状态（没有独立的 `dev:status` 任务），`mise run dev:stop` 停栈，
+`mise run reset-admin` 重置本地开发管理员密码。
 
 **空白实例首跑**：首次访问进入 `/onboarding`。
 创建首启管理员（密码 8–128 位，邮箱或用户名都能登录），按引导提交 DeepSeek API Key 并选模型，

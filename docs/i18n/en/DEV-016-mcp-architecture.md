@@ -356,7 +356,7 @@ Current state (since 2026-10-19):
 **never issues, echoes or forwards** `mcp-session-id`.
 - An inbound request that carries that header is **always 403 `MCP_SESSION_INVALID`**; no signing key is involved.
 - That HMAC signing key has been removed from code, config, scripts and deployment templates.
-- `mcp-session-id` between the Runtime and an upstream remote MCP server is unaffected — it is a different boundary (see `packages/runtime/src/remote_mcp.rs`).
+- `mcp-session-id` between the Runtime and an upstream remote MCP server is unaffected — it is a different boundary (see `packages/runtime/src/remote_mcp/mod.rs`).
 
 The full module-to-module authentication chain and key matrix are in [DEV-024 module authentication and key matrix](DEV-024-authentication-matrix.md).
 
