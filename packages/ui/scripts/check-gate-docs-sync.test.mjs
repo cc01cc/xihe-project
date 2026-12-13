@@ -294,7 +294,20 @@ test("⑭ 生产真实盘：AGENTS.md 不得写死门数，且门必须真的扫
     const r = evaluate({ checkCount: String(declared) });
     assert.equal(r.exit, 0, "真实盘仍有漂移/未解析引用：" + JSON.stringify(r.report.findings));
     assert.ok(r.report.scannedDocs >= 40, "扫描面异常收缩：" + r.report.scannedDocs);
-    assert.ok(r.report.gateRefs >= 100, "门名引用面异常收缩：" + r.report.gateRefs);
+    // 2026-12 文档层收缩后，门名引用从 ~100 条降到个位数（`AGENTS.md` 明确不再抄门清单，
+    // 只写「以末尾汇总行为准」）。所以这里不再用魔法阈值，真保护在检查器里：
+    // 扫了文档却一条门引用都抽不到 ⇒ E_NOTHING_CHECKED（见 ⑮）。
+    assert.ok(r.report.gateRefs >= 1, "门名引用面为空：" + r.report.gateRefs);
     assert.equal(r.report.runnerDerivesCount, true);
     assert.ok(fs.existsSync(RUNNER_REAL));
+});
+
+test("⑮ 文档非空但一条门引用都抽不到 ⇒ E_NOTHING_CHECKED exit 1（抽取面失效不算绿）", () => {
+    const { uiRoot } = writeFixture({
+        agentsDoc: "# UI 包指南\n\n这里只讲目录，不提任何门。\n",
+    });
+    const r = evalFixture(uiRoot);
+    assert.equal(r.exit, 1);
+    assert.deepEqual(r.report.codes, ["E_NOTHING_CHECKED"]);
+    assert.match(r.report.message, /一条门引用都没抽到/);
 });
