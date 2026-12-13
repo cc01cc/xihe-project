@@ -9,8 +9,7 @@
  * 拿到 `undefined` 也断言照绿；工厂是那条静默绿的补丁。
  */
 import { config } from "@vue/test-utils";
-import { VueQueryPlugin } from "@tanstack/vue-query";
-import { createQueryClient } from "../lib/queryClient";
+import { createQueryClientPlugin } from "../lib/queryClient";
 import { beforeEach, afterEach } from "vitest";
 
 if (typeof HTMLCanvasElement !== "undefined") {
@@ -28,13 +27,7 @@ config.global.stubs = {
 
 // 每个 mount 一个新 QueryClient：Vue Query 的缓存是跨用例可见的，复用单例会让
 // 「加载中」这类断言读到上一个用例的缓存。
-config.global.plugins = [
-    {
-        install(app: { use: (plugin: typeof VueQueryPlugin, options: unknown) => void }) {
-            app.use(VueQueryPlugin, { queryClient: createQueryClient() });
-        },
-    },
-];
+config.global.plugins = [createQueryClientPlugin()];
 
 // Diagnostic: log test timing to diagnose timeouts
 let testStartTime = 0;

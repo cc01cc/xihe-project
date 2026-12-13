@@ -12,7 +12,7 @@
  *   写路径用 `invalidateQueries` 显式失效，不靠时间猜。`gcTime` 取比 `staleTime` 大，
  *   保证面板开关之间不重复走树，又不至于把整棵树永远留在内存。
  */
-import { QueryClient } from "@tanstack/vue-query";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 
 export function createQueryClient(): QueryClient {
     return new QueryClient({
@@ -29,3 +29,18 @@ export function createQueryClient(): QueryClient {
 
 /** 生产 app 用的单例。单测**不用**它：每个 mount 自己 new，避免用例之间串缓存。 */
 export const appQueryClient = createQueryClient();
+
+/**
+ * 测试用插件：**每次 install 都新建 client**。
+ *
+ * <p>Vue Query 的缓存是 app 级的，复用单例会让「加载中」这类断言读到上一个用例的缓存。
+ * 它必须能被各 spec 的 `config.global.plugins` 列表带上 —— 有 spec 会**整表覆盖**而不是追加，
+ * 所以给成品插件对象，比在每个 spec 里重写 install 更稳，也保证只有一处实现。</p>
+ */
+export function createQueryClientPlugin() {
+    return {
+        install(app: { use: (plugin: typeof VueQueryPlugin, options: unknown) => void }) {
+            app.use(VueQueryPlugin, { queryClient: createQueryClient() });
+        },
+    };
+}

@@ -232,7 +232,7 @@ async function loadUserBindings(): Promise<void> {
     try {
         // 授权总览是审计面：每次都读最新绑定（staleTime 0），不吃 30s 缓存；
         // 但仍写同一个键，所以成员抽屉/护栏随后打开时拿到的是刚读到的这份。
-        const set = await queryClient.fetchQuery({
+        const set = await queryClient.query({
             queryKey: rbacQueryKeys.instanceBindings(),
             queryFn: fetchInstanceBindings,
             staleTime: 0,

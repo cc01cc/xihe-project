@@ -171,6 +171,11 @@ actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO
 - 键族按**资源**而不是按页面建：`rbacQueryKeys` 覆盖 `GET /bindings?scope=instance` 与角色预设，
   护栏、成员抽屉权限包段、授权总览三处读者共用一份缓存（判据：`instanceBindingsQuery.spec.ts` 钉住同树两处读者只发 1 个 GET）。
   审计面（授权总览）用 `staleTime: 0` 保「每次读最新」，但仍写同一个键，所以后续打开的面板拿到的是刚读到的那份。
+- 静态目录按**新鲜期**而不是时间猜：提供方目录（`GET /provider-catalog`）与 `api-input-types` 是部署内静态数据，
+  四个组件原先各拉一遍；现在共用 `providerCatalogQueryKeys` 并给 `PROVIDER_CATALOG_STALE_MS`（5 分钟），判据见 `providerQueries.spec.ts`（并发只 1 个请求 / 新鲜期 0 个 / 失效后 1 个）。
+- **命中缓存的域不迁**：`stores/config.ts`（层×域读面 + 逐域 allSettled 隔离）与 `stores/credentials.ts`（含 stale-request token）本身就是缓存层，
+  把它们的取数换成查询键是净负收益（多一层映射、少一层产品语义）；这类域要动的是「绕过 store 另拉一遍」的调用点，不是 store 本身。
+- 非响应式取数用 `queryClient.query(options)`（v5.108 起 `fetchQuery` / `ensureQueryData` 已废弃，别再写）。
 - 现状：组织成员域已迁移（组织单元清单、成员写护栏目录）；其余手写 `loading` 状态机仍在（登记在 DEV-018）。迁移顺序按「读面是否结构性字典」优先，不按文件体积。
 
 ## 4. i18n、主题与附件

@@ -6,9 +6,14 @@
  * ③ **失败不画** —— 「不知道」不能渲染成「没有」（覆盖徽标 / 生效值 / 凭据标注都按这条）。</p>
  */
 import { ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useConfigStore, type ConfigLayer } from "../../stores/config";
 import { logger } from "../../lib/logger";
-import { listProviderCatalog } from "../../services/providerConnectionService";
+import {
+    PROVIDER_CATALOG_STALE_MS,
+    fetchProviderDefinitions,
+    providerCatalogQueryKeys,
+} from "../../services/queries/providerQueries";
 import type { ProviderDefinition } from "../../types/providerConnection";
 import { flattenEffective } from "./configLayerPanelDerive";
 import { CONTEXT_POLICY_DOMAIN } from "./contextPolicyForm";
@@ -66,10 +71,15 @@ export function useConfigLayerPanelsReads(options: ReadOptions) {
      */
     const catalogProviders = ref<ProviderDefinition[]>([]);
 
+    // 静态目录：走共享查询键，多个设置面板同时打开只请求一次；失败仍退化为空 = 内建兜底。
+    const queryClient = useQueryClient();
     async function loadProviderCatalog(): Promise<void> {
         try {
-            const response = await listProviderCatalog();
-            catalogProviders.value = response.providers ?? [];
+            catalogProviders.value = await queryClient.query({
+                queryKey: providerCatalogQueryKeys.definitions(),
+                queryFn: fetchProviderDefinitions,
+                staleTime: PROVIDER_CATALOG_STALE_MS,
+            });
         } catch (e) {
             logger.warn("Provider catalog load failed, using builtin fallback", e);
             catalogProviders.value = [];

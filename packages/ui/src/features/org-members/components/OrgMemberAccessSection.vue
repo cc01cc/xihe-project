@@ -86,11 +86,11 @@ async function load(): Promise<void> {
         // 与成员写护栏共用一份实例绑定缓存：护栏先取过（本页的成员列表会先挂载）就直接命中，
         // 不再为同一个抽屉再发一次 GET。角色预设同理走 rbac 键族。
         const [set, catalog] = await Promise.all([
-            queryClient.fetchQuery({
+            queryClient.query({
                 queryKey: rbacQueryKeys.instanceBindings(),
                 queryFn: fetchInstanceBindings,
             }),
-            queryClient.fetchQuery({ queryKey: rbacQueryKeys.presets(), queryFn: fetchPresets }),
+            queryClient.query({ queryKey: rbacQueryKeys.presets(), queryFn: fetchPresets }),
         ]);
         allRows.value = set.bindings;
         presets.value = catalog.map((preset) => ({

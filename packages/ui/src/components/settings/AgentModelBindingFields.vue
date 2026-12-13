@@ -15,6 +15,7 @@
  * 与 `model-config` profile「整组读写、不做键级合并」同形。</p>
  */
 import { computed, onMounted, ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import type { AcceptableValue } from "reka-ui";
 import { useT } from "@/i18n/useT";
 import { Checkbox } from "../ui/checkbox";
@@ -22,7 +23,12 @@ import { Label } from "../ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { logger } from "../../lib/logger";
 import { useConfigStore } from "../../stores/config";
-import { chatModelNamesOf, listProviderCatalog } from "../../services/providerConnectionService";
+import { chatModelNamesOf } from "../../services/providerConnectionService";
+import {
+    PROVIDER_CATALOG_STALE_MS,
+    fetchProviderDefinitions,
+    providerCatalogQueryKeys,
+} from "../../services/queries/providerQueries";
 import { getProviderInfo } from "../../types/provider";
 import type { ProviderDefinition } from "../../types/providerConnection";
 
@@ -64,6 +70,7 @@ const emit = defineEmits<{ "update:modelValue": [value: AgentModelBindingDraft] 
 
 const t = useT();
 const configStore = useConfigStore();
+const queryClient = useQueryClient();
 const providerDefs = ref<ProviderDefinition[]>([]);
 const loading = ref(false);
 
@@ -146,8 +153,12 @@ async function loadOptions(): Promise<void> {
     loading.value = true;
     try {
         // 目录失败不阻塞：提供方名退化为 id，连接与模型目录仍可用（两个 store loader 自吞错误）。
-        const catalog = listProviderCatalog()
-            .then((response) => response.providers ?? [])
+        const catalog = queryClient
+            .query({
+                queryKey: providerCatalogQueryKeys.definitions(),
+                queryFn: fetchProviderDefinitions,
+                staleTime: PROVIDER_CATALOG_STALE_MS,
+            })
             .catch((cause: unknown) => {
                 logger.warn("Provider catalog load failed", cause);
                 return [] as ProviderDefinition[];

@@ -15,12 +15,13 @@ import { api, request } from "../../../composables/api";
 import { listVisibleTemplates, readTemplateConfig } from "../../../services/apiRequestTemplates";
 import { useConfigStore } from "../../../stores/config";
 import { i18n } from "../../../i18n";
+import { createQueryClientPlugin } from "../../../lib/queryClient";
 import type * as apiRequestTemplatesModule from "../../../services/apiRequestTemplates";
 import type * as providerConnectionServiceModule from "../../../services/providerConnectionService";
 import type * as apiModule from "../../../composables/api";
 
 // install the real i18n plugin so template strings resolve.
-config.global.plugins = [i18n];
+config.global.plugins = [createQueryClientPlugin(), i18n];
 
 vi.mock("../../../services/apiRequestTemplates", async (importOriginal) => ({
     ...(await importOriginal<typeof apiRequestTemplatesModule>()),
@@ -180,7 +181,7 @@ beforeEach(() => {
     // ProviderHub consumes `?connection=` through useRoute; without a router
     // plugin the load chain stops before api-input-types and /models.
     const router = createRouter({ history: createMemoryHistory(), routes: [] });
-    config.global.plugins = [i18n, router];
+    config.global.plugins = [createQueryClientPlugin(), i18n, router];
     vi.restoreAllMocks();
     vi.resetAllMocks();
     vi.mocked(listVisibleTemplates).mockResolvedValue([]);

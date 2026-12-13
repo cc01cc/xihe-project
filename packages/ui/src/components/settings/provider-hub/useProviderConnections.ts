@@ -1,13 +1,19 @@
 import { computed, type ComputedRef, type Ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
+import {
+    PROVIDER_CATALOG_STALE_MS,
+    fetchApiInputTypes,
+    fetchProviderDefinitions,
+    providerCatalogQueryKeys,
+} from "../../../services/queries/providerQueries";
 
-import { api, request } from "../../../composables/api";
+import { api } from "../../../composables/api";
 import {
     inspectModelDiscoveryUrl,
-    listProviderCatalog,
     type ConnectionTypeImpact,
     type DeleteImpact,
 } from "../../../services/providerConnectionService";
@@ -119,6 +125,7 @@ export interface UseProviderConnectionsInput {
 }
 
 export function useProviderConnections(input: UseProviderConnectionsInput) {
+    const queryClient = useQueryClient();
     const t = useT();
     const route = useRoute(),
         router = useRouter();
@@ -232,13 +239,20 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
     async function load() {
         input.loading.value = true;
         try {
-            const catalog = await listProviderCatalog();
-            input.providers.value = catalog.providers ?? [];
+            input.providers.value = await queryClient.query({
+                queryKey: providerCatalogQueryKeys.definitions(),
+                queryFn: fetchProviderDefinitions,
+                staleTime: PROVIDER_CATALOG_STALE_MS,
+            });
             await input.configStore.loadProviderConnections();
             const deepLinked = consumeDeepLinkConnectionId();
             try {
-                const typeList = await request<{ types: ApiInputType[] }>("/api-input-types");
-                input.apiInputTypes.value = typeList.types ?? [];
+                // 同族的静态元数据：原先手写 request 调 /api-input-types，也收进共享键。
+                input.apiInputTypes.value = await queryClient.query({
+                    queryKey: providerCatalogQueryKeys.apiInputTypes(),
+                    queryFn: fetchApiInputTypes,
+                    staleTime: PROVIDER_CATALOG_STALE_MS,
+                });
             } catch (cause) {
                 logger.warn("API Type metadata load failed", cause);
                 input.apiInputTypes.value = [];
