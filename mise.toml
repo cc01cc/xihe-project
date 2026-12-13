@@ -169,6 +169,9 @@ run = "node --test \"scripts/**/*.test.mts\" \"scripts/**/*.test.mjs\""
 [tasks."lint:ui"]
 run = "pnpm run lint"
 dir = "packages/ui"
+# `typecheck-spec` 是 vue-tsc 全量解析 639 个 spec 文件；全局 2 GB 堆上限（[env] 里那条）会让它
+# 以 V8 OOM 退出 134 而不是判红——门崩了却看起来像"红"，实测 2048→134、4096→exit 0。
+env = { NODE_OPTIONS = "--max-old-space-size=4096" }
 
 [tasks."lint:agent"]
 run = ["uv run ruff check", "uv run mypy src/", "uv run pylint src", "uv run pylint tests --disable=all --enable=too-many-lines --max-module-lines=800"]
