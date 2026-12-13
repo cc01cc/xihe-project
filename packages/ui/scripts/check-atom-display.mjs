@@ -12,11 +12,11 @@
  *   （`atomDisplayLabel(` / `hookActionLabel(` / `actionLabel(`）。
  *   canonical 名（`action:…` / `cap:…` / `MANAGE_…`）只用于 API 与审计，展示层必须换词。
  *
- * 基线：`scripts/atom-display-baseline.json`（存量只减不增）。新命中 > 基线计数 ⇒ exit 1。
+ * 存量已于 2026-12 清零（10 条全部改判），基线文件删除 ⇒ 本门现在是**零容忍**：任何命中 ⇒ exit 1。
  * 已有 surface（审批弹窗 / 审计 / 授权总览 / 工具面）尚未迁移，登记在基线里逐条计数；
  * 任何一处**新增**裸显都会红。
  *
- * 基线条目必须在当前树上仍成立：条目已消失（scan 中 now 0）⇒ `E_BASELINE_STALE` + exit 1，
+ * 若将来重新引入基线（`--write-baseline` 路径仍在），条目必须在当前树上仍成立：已消失 ⇒ `E_BASELINE_STALE` + exit 1，
  * 不再只打 STALE 提示。理由：条目对应 surface 迁移完成后条目不删，门对该文件从此不再报警。
  *
  * 用法：

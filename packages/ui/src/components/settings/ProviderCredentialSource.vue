@@ -16,9 +16,9 @@
  * <p><b>候选凭据由父组件取、这里只收 props</b>：详情卡的凭据 label 要同一份列表
  * （`detailCredential`）。取数留在一处 ⇒ 一个来源两处消费，不在子组件另发一次请求。</p>
  *
- * <p><b>词条只改值、不加键</b>：新增叶子键要同步 `settings.shards.json` 与
- * `scripts/i18n-key-baseline.json`（两者都在本批写域之外，且 `i18nShards.spec.ts` 会把
- * 「运行时多出的键」直接判红）⇒ 本卡全部文案复用既有键，术语统一走**改值**。</p>
+ * <p><b>词条只改值、不加键</b>：新增叶子键要同步 `settings.shards.json`（不在本批写域内），
+ * 键集合由 `gate:i18n-key-invariant` 从源码派生比对（账本文件已删），`i18nShards.spec.ts`
+ * 另有清单 ↔ 分片 ↔ 聚合入口的互校验 ⇒ 本卡全部文案复用既有键，术语统一走**改值**。</p>
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";

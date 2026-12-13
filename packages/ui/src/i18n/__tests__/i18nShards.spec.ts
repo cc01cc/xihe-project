@@ -131,19 +131,25 @@ describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
         });
     }
 
-    it("flattenI18nKeys 与不变量基线逐键一致（total / unique / 对称差）", () => {
-        const baseline = JSON.parse(
-            readFileSync(
-                path.join(I18N_DIR, "..", "..", "scripts", "i18n-key-baseline.json"),
-                "utf8",
-            ),
-        ) as { total: number; unique: number; keys: string[] };
-        const keys = flattenI18nKeys(I18N_DIR);
-        expect(keys.length).toBe(baseline.total);
-        expect(new Set(keys).size).toBe(baseline.unique);
-        expect([...new Set(keys)].sort()).toEqual([...baseline.keys].sort());
+    it("flattenI18nKeys 与运行时 messages 逐键一致（账本已删，改判两条独立求值路径）", () => {
+        const collect = (node: unknown, prefix: string, out: string[]): void => {
+            if (typeof node === "string") {
+                if (prefix) out.push(prefix);
+                return;
+            }
+            if (node && typeof node === "object") {
+                for (const [key, value] of Object.entries(node as Tree)) {
+                    collect(value, prefix ? `${prefix}.${key}` : key, out);
+                }
+            }
+        };
+        const runtime: string[] = [];
+        for (const locale of SUPPORTED_LOCALES) collect(messages[locale], "", runtime);
+        const flattened = flattenI18nKeys(I18N_DIR);
+        expect(runtime.length).toBe(flattened.length);
+        expect([...new Set(runtime)].sort()).toEqual([...new Set(flattened)].sort());
+        expect(runtime.length).toBe(new Set(runtime).size * SUPPORTED_LOCALES.length);
     });
-
     it("运行时 i18n 能解析每个分片的代表键（每个 locale 都不落空）", () => {
         const isolated = createI18n({
             legacy: false,
