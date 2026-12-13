@@ -3,7 +3,7 @@
  *
  * Internal vocabulary may stay in code identifiers, API contracts, logs and the
  * collapsed technical-details area. User-visible copy uses the right-hand term.
- * `check-no-internal-terms.mjs` scans i18n values and error copy with these
+ * The copy gate (`src/i18n/__tests__/no-internal-terms.spec.ts`) scans i18n values and error copy with these
  * families, so this table and the gate cannot drift into separate lists.
  */
 
@@ -73,6 +73,16 @@ export const INTERNAL_TERM_FAMILIES: readonly InternalTermFamily[] = Object.free
     { id: "source_of_truth", pattern: /真源|\bsource of truth\b/i },
     { id: "derived_value", pattern: /派生值|\bderived value\b/i },
     { id: "raw_display", pattern: /照显/ },
+    // 下面五类原先只写在单测的 BANNED 表里（普查脚本没扫），现在并进同一张表，
+    // 免得「门守一套词、测试守另一套词」各自漂移。
+    { id: "task_id", pattern: /task-\d+/ },
+    { id: "http_endpoint", pattern: /\b(GET|POST|PUT|PATCH|DELETE)\s+\/api\// },
+    {
+        id: "uuid_key",
+        pattern: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i,
+    },
+    { id: "wire_enum_none", pattern: /\bnone\b/i },
+    { id: "wire_bool_true", pattern: /\btrue\s*[（(]/ },
 ]);
 
 export interface InternalTermHit {
