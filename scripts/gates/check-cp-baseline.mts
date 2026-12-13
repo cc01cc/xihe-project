@@ -1,33 +1,24 @@
 #!/usr/bin/env node
 /**
- * CP known-red 基线门 + checkstyle `baseline:` 注释对账。
+ * CP checkstyle `baseline:` 注释对账。
  *
- * 判据一（known-red 基线）：基线条目必须在当前树上仍成立。
- *   - 当前红里有基线未登记的 ⇒ `NEW`（红）。
- *   - 基线里登记了、实测已转绿（`greenEntries`）⇒ `E_BASELINE_STALE`（红，不再只 WARN）。
- *   - 条目缺 `reviewBy` 或已过期 ⇒ `EXPIRED`（红）。
- *   - 基线文件缺失 ⇒ `entries = []`（零容忍：任何红都直接失败）；不建空壳文件。
- *   - 基线文件存在但 `entries` 为空 ⇒ `E_BASELINE_SHELL`（红）：空壳文件就是腐烂源，该删。
- *   - `entries: []` 是**终态**（当前树无已知红）；新增条目必须带 `reviewBy`，
- *     否则它一出生就是 `EXPIRED`。
- *
- * 判据二（checkstyle 对账）：`packages/control-plane/checkstyle.xml` 与
- * `checkstyle-test.xml` 的 `baseline:` 注释必须与实测一致。该对账脚本随 xhkit 长度门
- * 在 4c67bbb2a 下线后没人跑，这里补回来（不新造脚本）：
+ * 判据：`packages/control-plane/checkstyle.xml` 与 `checkstyle-test.xml` 的 `baseline:`
+ * 注释必须与实测一致（该对账脚本随 xhkit 长度门在 4c67bbb2a 下线后，由本门补回）：
  *   - `checks` 含 `FileLength` 且实测行数 ≤ `threshold` ⇒ 条目该删 ⇒ `E_BASELINE_STALE`。
  *   - `checks` 含 `LineLength` 且实测最长行 ≤ `lineThreshold` ⇒ 同样该删。
  *   - 登记的 `lines` / `maxLine` 与实测偏差 > ±10% ⇒ `WARN 登记值过期`（只提示，不判红）。
  *   - `baseline:` 注释后紧跟的模块必须是 `SuppressionSingleFilter`（注释不许悬空）。
  *
- * 用法：
- *   node scripts/gates/check-cp-baseline.mts                 # 对账 + 分类
- *   node scripts/gates/check-cp-baseline.mts --checkstyle    # 只跑 checkstyle 对账
- *   node scripts/gates/check-cp-baseline.mts --reports <dir> --baseline <file> --json
+ * <p>known-red 那一半（`cp-known-baseline.json` 判定、surefire 报告新鲜度、
+ * `cp-report-health.json` 统计）已删除：`test:cp:baseline` 任务在 f31f1ddbd 删除后，
+ * 这些判定没有任何消费者。本门现在只有 checkstyle 对账一种模式，由 `lint:cp` 调用。</p>
  *
- * 退出码：0 通过 / 1 基线不成立（NEW、EXPIRED、STALE 或 checkstyle 条目该删）
- *         / 2 环境或结构错误。
+ * 用法：
+ *   node scripts/gates/check-cp-baseline.mts --checkstyle [--json]
+ *
+ * 退出码：0 通过 / 1 有 checkstyle 条目该删 / 2 参数或结构错误。
+ * 无参数时打印用法并退 2 —— 本门不存在「无参即静默通过」的模式。
  */
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,187 +26,21 @@ import { fileURLToPath } from 'node:url';
 // 仓库根按脚本位置推导，而不是 process.cwd()：本门被 lint:cp 调用时 cwd 是
 // packages/control-plane，按 cwd 推导会把 packages/control-plane/packages/... 拼两遍。
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const DEFAULT_REPORTS = path.join(ROOT, 'packages/control-plane/target/surefire-reports');
-// 零容忍：这条路径上**故意没有文件**（空的 cp-known-baseline.json 已删走回收站）。
-// entries: [] 是终态；真出现红才按新文件登记，条目必须带 reviewBy，否则一出生就 EXPIRED。
-const DEFAULT_BASELINE = path.join(ROOT, 'scripts/gates/cp-known-baseline.json');
-const FAILURE_LINE = /^([\w.$]+) -- Time elapsed: .*<<< (FAILURE|ERROR)!$/;
+
+const USAGE = '用法：node scripts/gates/check-cp-baseline.mts --checkstyle [--json]';
 
 function parseArgs(argv) {
-  const out = {
-    reports: DEFAULT_REPORTS,
-    baseline: DEFAULT_BASELINE,
-    json: false,
-    allowStaleReports: false,
-    headTime: null,
-    healthFile: null,
-    checkstyleOnly: false,
-  };
+  const out = { json: false, checkstyleOnly: false };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--reports') out.reports = path.resolve(argv[++i]);
-    else if (argv[i] === '--baseline') out.baseline = path.resolve(argv[++i]);
+    if (argv[i] === '--checkstyle') out.checkstyleOnly = true;
     else if (argv[i] === '--json') out.json = true;
-    else if (argv[i] === '--allow-stale-reports') out.allowStaleReports = true;
-    else if (argv[i] === '--head-time') out.headTime = Number(argv[++i]);
-    else if (argv[i] === '--health-file') out.healthFile = path.resolve(argv[++i]);
-    else if (argv[i] === '--checkstyle') out.checkstyleOnly = true;
-  }
-  return out;
-}
-
-export function newestReportTime(reportsDir) {
-  if (!fs.existsSync(reportsDir)) return null;
-  let newest = null;
-  for (const name of fs.readdirSync(reportsDir)) {
-    if (!name.endsWith('.txt')) continue;
-    const { mtimeMs } = fs.statSync(path.join(reportsDir, name));
-    if (newest === null || mtimeMs > newest) newest = mtimeMs;
-  }
-  return newest === null ? null : Math.floor(newest / 1000);
-}
-
-export function reportsAreStale({ reportsDir, headTime }) {
-  if (!headTime) return { stale: false };
-  const newest = newestReportTime(reportsDir);
-  if (newest === null) return { stale: false };
-  if (newest >= headTime) return { stale: false };
-  return {
-    stale: true,
-    reportTime: newest,
-    headTime,
-    hint: 'surefire reports predate HEAD; run `mise run test:cp` first (or pass --allow-stale-reports)',
-  };
-}
-
-export function parseSurefireFailures(reportsDir) {
-  if (!fs.existsSync(reportsDir)) return null;
-  const failures = [];
-  for (const name of fs.readdirSync(reportsDir)) {
-    if (!name.endsWith('.txt')) continue;
-    const file = path.join(reportsDir, name);
-    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-      const match = FAILURE_LINE.exec(line.trim());
-      if (!match) continue;
-      failures.push({ test: match[1], kind: match[2] === 'FAILURE' ? 'fail' : 'error', file: name });
+    else {
+      console.error(`[cp-baseline] 未知参数：${argv[i]}`);
+      console.error(USAGE);
+      process.exit(2);
     }
   }
-  return failures;
-}
-
-function todayIso() {
-  return new Date().toLocaleDateString('sv-SE');
-}
-
-export function parseReportHealth(reportsDir) {
-  if (!fs.existsSync(reportsDir)) return null;
-  const zeroTestClasses = [];
-  let reportCount = 0;
-  let skipped = 0;
-  for (const name of fs.readdirSync(reportsDir)) {
-    if (!name.endsWith('.txt')) continue;
-    reportCount += 1;
-    const text = fs.readFileSync(path.join(reportsDir, name), 'utf8');
-    const summary = /^Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)/mu.exec(text);
-    if (!summary) continue;
-    if (Number(summary[1]) === 0) zeroTestClasses.push(name.replace(/\.txt$/u, ''));
-    skipped += Number(summary[4]);
-  }
-  return { reportCount, skipped, zeroTestClasses: zeroTestClasses.sort() };
-}
-
-export function checkReportHealth({ reportsDir, healthFile }) {
-  const current = parseReportHealth(reportsDir);
-  if (current === null) return null;
-  let previous = null;
-  try {
-    previous = JSON.parse(fs.readFileSync(healthFile, 'utf8'));
-  } catch {
-    previous = null; // first run (or unreadable state): record a baseline, warn about nothing
-  }
-  const warnings = [];
-  for (const name of current.zeroTestClasses) warnings.push(`zero-test class: ${name}`);
-  if (previous && Number.isInteger(previous.reportCount) && current.reportCount < previous.reportCount) {
-    warnings.push(`report count dropped: ${previous.reportCount} → ${current.reportCount}`);
-  }
-  if (previous && Number.isInteger(previous.skipped) && current.skipped - previous.skipped >= 3) {
-    warnings.push(`skipped jumped: ${previous.skipped} → ${current.skipped}`);
-  }
-  try {
-    fs.mkdirSync(path.dirname(healthFile), { recursive: true });
-    fs.writeFileSync(healthFile, `${JSON.stringify({
-      reportCount: current.reportCount,
-      skipped: current.skipped,
-      zeroTestClasses: current.zeroTestClasses,
-      updatedAt: new Date().toISOString(),
-    }, null, 2)}\n`);
-  } catch {
-    warnings.push(`cannot record report health at ${healthFile}`);
-  }
-  return { ...current, previousReportCount: previous?.reportCount ?? null,
-    previousSkipped: previous?.skipped ?? null, warnings };
-}
-
-/**
- * 读 known-red 基线。文件缺失 = `entries: []`（零容忍），不是错误：`entries` 为空是终态，
- * 空壳文件本身就是腐烂源，所以仓库里不放这个文件。文件存在但结构坏 ⇒ 硬失败（exit 2），
- * 绝不退化成「读不懂就当空」。
- */
-export function readKnownBaseline(baselineFile) {
-  let raw;
-  try {
-    raw = fs.readFileSync(baselineFile, 'utf8');
-  } catch (error) {
-    if (error?.code === 'ENOENT') return { entries: [], missing: true };
-    return { error: `cannot read baseline ${baselineFile}: ${error.message}` };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (error) {
-    return { error: `cannot parse baseline ${baselineFile}: ${error.message}` };
-  }
-  if (!parsed || !Array.isArray(parsed.entries)) {
-    return { error: `${baselineFile}: baseline.entries is not an array` };
-  }
-  return { entries: parsed.entries, missing: false };
-}
-
-export function checkBaseline({ reportsDir, baselineFile, today = todayIso() }) {
-  const failures = parseSurefireFailures(reportsDir);
-  if (failures === null) {
-    return { ok: false, code: 2, error: `no surefire reports at ${reportsDir} (run mvn -o test first)` };
-  }
-  const loaded = readKnownBaseline(baselineFile);
-  if (loaded.error) return { ok: false, code: 2, error: loaded.error };
-  const entries = loaded.entries;
-  const expired = entries.filter((entry) => !entry.reviewBy || entry.reviewBy < today);
-  const key = (test, kind) => `${test}#${kind}`;
-  const known = new Map(entries.map((entry) => [key(entry.test, entry.kind), entry]));
-  const newFailures = failures.filter((failure) => !known.has(key(failure.test, failure.kind)));
-  const seen = new Set(failures.map((failure) => key(failure.test, failure.kind)));
-  const greenEntries = entries
-    .filter((entry) => !seen.has(key(entry.test, entry.kind)))
-    .map((entry) => entry.test);
-  // 基线条目必须仍成立：转绿条目留着 = 该测试此后不再被这条基线盯着，判红。
-  // 空壳基线（文件在、entries 为空）同样是腐烂源：文件存在就该有内容，否则它是纯负债。
-  const shellBaseline = loaded.missing !== true && entries.length === 0;
-  const ok =
-    expired.length === 0 &&
-    newFailures.length === 0 &&
-    greenEntries.length === 0 &&
-    !shellBaseline;
-  return {
-    ok,
-    code: ok ? 0 : 1,
-    failures,
-    entries,
-    newFailures,
-    greenEntries,
-    expired,
-    today,
-    baselineMissing: loaded.missing === true,
-    shellBaseline,
-  };
+  return out;
 }
 
 /**
@@ -391,91 +216,17 @@ function reportCheckstyle(result, json) {
   if (result.ok) emit('[cp-baseline] checkstyle 对账 PASS（条目均仍成立）');
 }
 
-function headCommitTime() {
-  try {
-    const raw = execFileSync('git', ['log', '-1', '--format=%ct', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
-    const parsed = Number(raw.trim());
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
 function main(argv) {
   const args = parseArgs(argv);
+  if (!args.checkstyleOnly) {
+    console.error('[cp-baseline] known-red 基线判定已移除；本门只做 checkstyle `baseline:` 注释对账。');
+    console.error(USAGE);
+    process.exitCode = 2;
+    return;
+  }
   const checkstyle = reconcileCheckstyleBaselines({ root: ROOT });
   reportCheckstyle(checkstyle, args.json);
-  // 退出码合成：checkstyle 条目该删也算基线不成立（1）；报告环境错（2）仍然优先。
-  const settle = (code) => {
-    if (checkstyle.ok) process.exitCode = code;
-    else process.exitCode = code === 2 ? 2 : 1;
-  };
-  if (args.checkstyleOnly) {
-    settle(0);
-    return;
-  }
-  const headTime = args.headTime ?? headCommitTime();
-  const staleness = reportsAreStale({ reportsDir: args.reports, headTime });
-  if (staleness.stale && !args.allowStaleReports) {
-    console.error(`[cp-baseline] STALE: ${staleness.hint}`);
-    console.error(`[cp-baseline]   newest report=${new Date(staleness.reportTime * 1000).toLocaleString()} `
-      + `head commit=${new Date(staleness.headTime * 1000).toLocaleString()}`);
-    settle(2);
-    return;
-  }
-  const health = checkReportHealth({
-    reportsDir: args.reports,
-    healthFile: args.healthFile
-      ?? path.join(path.dirname(args.reports), 'cp-report-health.json'),
-  });
-  if (health) {
-    for (const warning of health.warnings) console.warn(`[cp-baseline] WARN: ${warning}`);
-  }
-  const result = checkBaseline({ reportsDir: args.reports, baselineFile: args.baseline });
-  if (result.error) {
-    console.error(`[cp-baseline] ERROR: ${result.error}`);
-    settle(2);
-    return;
-  }
-  if (args.json) {
-    process.stdout.write(`${JSON.stringify({
-      ok: result.ok,
-      today: result.today,
-      baselineMissing: result.baselineMissing,
-      shellBaseline: result.shellBaseline,
-      failures: result.failures,
-      newFailures: result.newFailures,
-      greenEntries: result.greenEntries,
-      expired: result.expired.map((entry) => entry.test),
-      reportHealth: health,
-      checkstyle: { ok: checkstyle.ok, entries: checkstyle.rows, findings: checkstyle.findings },
-    })}\n`);
-  } else {
-    if (result.expired.length > 0) {
-      for (const entry of result.expired) {
-        console.error(`[cp-baseline] EXPIRED: ${entry.test} (reviewBy=${entry.reviewBy || '(missing)'})`);
-      }
-    }
-    for (const failure of result.newFailures) {
-      console.error(`[cp-baseline] NEW ${failure.kind.toUpperCase()}: ${failure.test} (${failure.file})`);
-    }
-    for (const test of result.greenEntries) {
-      console.error(
-        `[cp-baseline] E_BASELINE_STALE: ${test} 已转绿 —— 基线条目必须在当前树上仍成立，` +
-          '条目必须从 known-red 基线删除（entries 为空是终态）',
-      );
-    }
-    if (result.shellBaseline) {
-      console.error('[cp-baseline] E_BASELINE_SHELL: 基线文件存在但 entries 为空 ⇒ 空壳文件就是腐烂源，删掉它（缺失即零容忍）');
-    }
-    const covered = result.failures.length - result.newFailures.length;
-    console.log(`[cp-baseline] ${covered}/${result.failures.length} failure(s) covered; `
-      + `${result.newFailures.length} new; ${result.expired.length} expired; `
-      + `${result.greenEntries.length} green-now ⇒ stale — `
-      + `baseline ${result.ok ? 'OK' : 'FAILED'} (exit ${result.ok ? 0 : 1})` +
-      (result.baselineMissing ? ' [baseline file absent ⇒ zero tolerance]' : ''));
-  }
-  settle(result.code);
+  process.exitCode = checkstyle.ok ? 0 : 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

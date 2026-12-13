@@ -3,23 +3,22 @@
  *
  * <p>为什么不是 clippy：clippy 只有函数级 `too_many_lines`（pedantic，opt-in），
  * 没有文件级规则；rustfmt 是格式化器，没有行数概念。Rust 生态把「文件多长算长」
- * 当项目策略而非 lint，成熟做法是度量工具 + 阈值 + 基线 —— 本门就是这条路径：
+ * 当项目策略而非 lint，成熟做法是度量工具 + 阈值 —— 本门就是这条路径：
  * 用 Mozilla `rust-code-analysis`（MPL-2.0）解析每个 `.rs` 的单元节点，
- * 取根节点的 `end_line` 当文件行数，按档位判定，并把存量登记进基线。</p>
+ * 取根节点的 `end_line` 当文件行数，按档位判定。</p>
  *
  * <p>口径：行数 = 源码总行数（含空行与注释，与 UI/CP 的 FileLength 一致）。
  * 档位：产品模块 ≤ 500，测试模块 ≤ 800（测试 = 路径含 `tests/` 或文件名含 `_tests`/`_test`）。
- * 「只许变小」：基线里每条是当前存量，涨一点即判红；短了只提示可收紧，不强迫。</p>
+ * 零容忍：超档即判红，没有基线文件、没有豁免开关。</p>
  *
  * <p>依赖工具：`rust-code-analysis-cli`（`cargo install rust-code-analysis-cli --locked`）。
  * 缺失时 exit 2 并说明安装命令 —— 门失明与门通过不能同形。</p>
  *
  * 用法：
  *   node check-rust-length.mts                     # 判定
- *   node check-rust-length.mts --write-baseline    # 收账（只允许收紧，新增超限拒绝）
- *   node check-rust-length.mts --root <dir> --baseline <path>
+ *   node check-rust-length.mts --root <dir> [--quiet]
  *
- * 退出码：0 通过；1 有新增超限或基线内变大；2 环境错误；3 收账被拒。
+ * 退出码：0 通过；1 有文件超出档位；2 环境错误（工具缺失、扫描集为空、指标转储残留）。
  */
 
 import { spawnSync } from "node:child_process";
@@ -29,31 +28,19 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const DEFAULT_ROOT = "packages/runtime/src";
-const DEFAULT_BASELINE = "packages/runtime/file-length-baseline.json";
 const PRODUCT_MAX = 500;
 const TEST_MAX = 800;
 
-const EXIT = { OK: 0, FAIL: 1, ENV: 2, REFUSED: 3 };
+const EXIT = { OK: 0, FAIL: 1, ENV: 2 };
 
 function parseArgs(argv) {
-    const result = {
-        root: DEFAULT_ROOT,
-        baseline: DEFAULT_BASELINE,
-        write: false,
-        quiet: false,
-        allowOverError: false,
-    };
+    const result = { root: DEFAULT_ROOT, quiet: false };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--root") result.root = argv[(i += 1)];
-        else if (arg === "--baseline") result.baseline = argv[(i += 1)];
-        else if (arg === "--write-baseline") result.write = true;
-        else if (arg === "--allow-over-error") result.allowOverError = true;
         else if (arg === "--quiet") result.quiet = true;
         else if (arg === "--help" || arg === "-h") {
-            console.log(
-                "用法：node check-rust-length.mts [--root <dir>] [--baseline <path>] [--write-baseline]",
-            );
+            console.log("用法：node check-rust-length.mts [--root <dir>] [--quiet]");
             process.exit(EXIT.OK);
         } else {
             console.error(`[rust-length] 未知参数：${arg}`);
@@ -122,28 +109,9 @@ function scan(rootAbs) {
     return rows.sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
-function loadBaseline(file) {
-    if (!fs.existsSync(file)) return { entries: {} };
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    return { entries: parsed.entries ?? {} };
-}
-
-function saveBaseline(file, entries) {
-    const payload = {
-        $comment:
-            "Rust 文件级长度基线（rust-code-analysis 的 end_line）：只许变小。" +
-            "由 node scripts/gates/check-rust-length.mts --write-baseline 生成/收紧，勿手改。",
-        schema: "xh-rust-length/v1",
-        entries: Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b))),
-    };
-    const text = `${JSON.stringify(payload, null, 4)}\n`;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, text, "utf8");
-}
-
 /**
  * 污染守卫：`rust-code-analysis-cli` 不带 `-o` 时会把 `<file>.json` 写在源文件旁边。
- * 这类残留既污染工作树、又会让「扫描了 171 个文件」与「仓库里有 171 个垃圾」混在一起，
+ * 这类残留既污染工作树、又会让「扫描了 N 个文件」与「仓库里有 N 个垃圾」混在一起，
  * 所以先探测再判定 —— 有残留就退 2，要求清理，不静默继续。
  */
 function findLeftovers(rootAbs) {
@@ -160,7 +128,6 @@ function findLeftovers(rootAbs) {
 function main() {
     const args = parseArgs(process.argv.slice(2));
     const rootAbs = path.resolve(REPO_ROOT, args.root);
-    const baselineFile = path.resolve(REPO_ROOT, args.baseline);
     if (!fs.existsSync(rootAbs)) {
         console.error(`[rust-length] 扫描根不存在：${args.root}`);
         process.exit(EXIT.ENV);
@@ -180,69 +147,19 @@ function main() {
         process.exit(EXIT.ENV);
     }
 
-    const { entries } = loadBaseline(baselineFile);
     const violations = [];
-    const stale = [];
-    const canTighten = [];
-
     for (const row of scanned) {
         const limit = isTestModule(row.rel) ? TEST_MAX : PRODUCT_MAX;
-        const registered = entries[row.rel];
-        if (registered === undefined) {
-            if (row.lines > limit) violations.push({ ...row, limit, reason: "新增文件超限" });
-            continue;
-        }
-        if (row.lines > registered) {
-            violations.push({ ...row, limit: registered, reason: "基线内变大" });
-        } else if (row.lines < registered) {
-            canTighten.push({ rel: row.rel, from: registered, to: row.lines });
-        }
-    }
-    for (const rel of Object.keys(entries)) {
-        if (!scanned.some((row) => row.rel === rel)) stale.push(rel);
+        if (row.lines > limit) violations.push({ ...row, limit });
     }
 
-    if (args.write) {
-        const next = {};
-        const refused = [];
-        for (const row of scanned) {
-            const registered = entries[row.rel];
-            const limit = isTestModule(row.rel) ? TEST_MAX : PRODUCT_MAX;
-            if (registered === undefined && row.lines > limit && !args.allowOverError) {
-                refused.push(`${row.rel}（${row.lines} > ${limit}）`);
-                continue;
-            }
-            next[row.rel] = Math.min(row.lines, registered ?? row.lines);
-            if (registered !== undefined && row.lines > registered) {
-                next[row.rel] = row.lines;
-                refused.push(`${row.rel}（基线 ${registered} → ${row.lines}，拒收增长）`);
-            }
-        }
-        if (refused.length > 0) {
-            console.error(`[rust-length] 拒写基线 ${refused.length} 条：`);
-            for (const row of refused) console.error(`  - ${row}`);
-            console.error("[rust-length] 先拆分超限文件，再收账；基线只许变小。");
-            process.exit(EXIT.REFUSED);
-        }
-        saveBaseline(baselineFile, next);
-        console.log(`[rust-length] 基线已收账：entries=${Object.keys(next).length}`);
-        return;
-    }
-
-    const over500 = scanned.filter((row) => row.lines > (isTestModule(row.rel) ? TEST_MAX : PRODUCT_MAX));
     const maxRow = scanned.reduce((acc, row) => (row.lines > acc.lines ? row : acc), scanned[0]);
     console.log(
-        `[rust-length] files=${scanned.length} registered=${Object.keys(entries).length} ` +
-            `unregistered=${scanned.length - Object.keys(entries).length} ` +
-            `max=${maxRow.lines}(${maxRow.rel}) over=${over500.length}`,
+        `[rust-length] files=${scanned.length} max=${maxRow.lines}(${maxRow.rel}) over=${violations.length}`,
     );
     if (!args.quiet) {
         for (const row of violations) {
-            console.error(`  x ${row.rel} ${row.lines} > ${row.limit}（${row.reason}）`);
-        }
-        for (const row of stale) console.error(`  ! 基线条目已无对应文件（删掉它）：${row}`);
-        for (const row of canTighten.slice(0, 10)) {
-            console.log(`  - 可收紧：${row.rel} ${row.from} → ${row.to}`);
+            console.error(`  x ${row.rel} ${row.lines} > ${row.limit}`);
         }
     }
     if (violations.length > 0) {
