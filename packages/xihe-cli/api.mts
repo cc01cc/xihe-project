@@ -5,8 +5,6 @@ import { CliError, confirmAction, getApiBase, login, parseOptions, readResponseT
 // gates here only protect the *CLI's own* discipline: tool execution, plaintext secrets,
 // destructive calls without impact preview, and bodies in argv.
 
-export const API_ESCAPE_DISABLE_ENV = 'XIHE_CLI_DISABLE_API_ESCAPE';
-
 const VALUE_OPTIONS = ['--body-file', '--timeout', '--max-bytes', '--email'];
 const BOOLEAN_OPTIONS = ['--yes', '--allow-dangerous', '--include-secrets', '--raw', '--stdin'];
 
@@ -16,11 +14,6 @@ const KNOWN_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'])
 const REVEAL_PATH = /^\/api\/v1\/credentials\/[^/]+\/reveal$/;
 const MCP_PATH = /^\/api\/v1\/mcp(\/|$)/;
 const CONFIG_EXPORT_PATH = '/api/v1/config/export';
-
-function enabled(value) {
-  const text = String(value ?? '').trim().toLowerCase();
-  return text === '1' || text === 'true' || text === 'yes' || text === 'on';
-}
 
 function splitPath(rawPath) {
   const value = String(rawPath ?? '').trim();
@@ -163,13 +156,6 @@ export async function runApiEscape({
   fsImpl,
   confirm = confirmAction,
 }: any) {
-  if (enabled(env[API_ESCAPE_DISABLE_ENV])) {
-    throw new CliError(
-      'API_ESCAPE_DISABLED',
-      `xihe api is disabled by ${API_ESCAPE_DISABLE_ENV}; ask an operator to enable it or use the wrapped commands.`,
-    );
-  }
-
   const invocation = resolveApiInvocation(args);
   const { method, pathname, values } = invocation;
   const allowDangerous = values['--allow-dangerous'] === true;

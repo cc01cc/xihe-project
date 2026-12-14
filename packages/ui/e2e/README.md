@@ -43,20 +43,22 @@ node -e "const r=require('./e2e/.mock-report.json');const c=r.counts??r;console.
 
 ## 2. mock 报告
 
-`mise run test:mock` 分 3 片跑 mock 车道并合并成 `e2e/.mock-report.json`。
+`mise run test:mock` 就是一次 `playwright test`（mock profile），报告由该次运行直接写到 `e2e/.mock-report.json`
+（此前「分 3 片跑再合并」的仓外 runner 已退役：支撑它的两个消费方——test-budget 门与 mock 基线计数门——都已在 2026-12 的精简中删除）。
 计数门（`E_MOCK_BASELINE_DRIFT`）与它依赖的登记基线文件都已在 2026-12 的精简中移除：
 增量证据只由 `test:mock` 自己产出的报告承担，不再有「手写数字对不对」这一层。
 - 只跑子集也会写自己的报告（`.mock-report.subset.json`）。命令行传 `--reporter` 会顶掉 config 的
   JSON reporter，此时报告不会更新，读到的仍是旧文件。
 
-## 3. 公共桩：待提交 tab 会打 git-status
+## 3. 公共桩：工作台一进来就会打的读面
 
-文件树是右栏 `files` 面板。打开「变更」面板的「待提交」tab 时，`WorkspaceChangesPanel.vue` 会发
-`GET /api/v1/workspaces/{id}/git-status`。
+文件树是右栏 `files` 面板，工作台外壳一挂载就会打若干读面；缺桩的表现是**假红**而不是缺功能。
 
-- 桩在 `e2e/mock/helpers/auth.ts` 的 `setupMockAuth()` 里（`{isRepository:false, entries:[]}`）。
+- 仓库状态 `GET /api/v1/workspaces/{id}/git-status`：桩在 `e2e/mock/helpers/auth.ts` 的
+  `setupMockAuth()` 里（`{isRepository:false, entries:[]}`）。它的消费方是仓库状态读面
+  （`src/preview/mock/api-routes-workspace.ts:147` 有形状出处），不是已下线的「变更」面板。
 - 所以**工作台 spec 必须走 `setupMockAuth()`**；自己拼 `page.route` 的用例要同批补这条桩。
-- 缺桩的症状是**假红**：请求落到 `**/api/v1/**` 的 404 兜底，`page-failures` 三通道门把整条用例判红，
+- 缺桩的症状：请求落到 `**/api/v1/**` 的 404 兜底，`page-failures` 三通道门把整条用例判红，
   而正文断言往往全过。排查时先看 `[page-failures]` 那行，再看断言。
 - 同一类公共桩还有两处：`mock-test.ts` 的 `auth/bootstrap-status`、`auth.ts` 的 `scheduled-tasks` 列表。
   新增工作台端点桩时同步这一节。

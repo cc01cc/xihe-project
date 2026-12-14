@@ -36,7 +36,7 @@ mvn -o -q test "-Dtest=CpArchitectureTest"
 - **Checkstyle 绑在 `validate` 相位**：上述每条命令均自动过 checkstyle（基线 0 违规，不得未经裁定降级或全局抑制）；完整 `mvn -o test` 留测试波次/里程碑。
 - **单目录独占写者**：Maven 无锁，严禁两个并发 `mvn` 共享同一 `target/`（会静默互覆盖造成假绿/假红，由 `TestClasspathGuard` 兜底）。
   同 checkout 并行用独立目录 `"-Dxihe.target.dir=<tmp-dir>/cp-build-a"` 或 `"-Dxihe.build.suffix=-b"`（`xihe.target.dir` 优先）。
-- **L2 shard runner**：全量 runner 原为 `node packages/xhkit/src/cli.mts l2 run-shards`（已随 `packages/xhkit` 退役）；现行 mock 分片入口是 `mise run test:mock`（`internal/A03-xihe/test-governance/run-mock-shards.mjs`），real 车道用 `mise run test:e2e:host:real`。
+- **L2 runner**：全量 runner 原为 `node packages/xhkit/src/cli.mts l2 run-shards`（已随 `packages/xhkit` 退役），仓外的 mock 分片 runner 也已退役；现行 mock 入口是一次 `mise run test:mock`（`packages/ui` 内单次 `playwright test`，报告直写rnance/run-mock-shards.mjs`），real 车道用 `mise run test:e2e:host:real`。
   （设 `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"` 并先 `ff-only` 钉住 HEAD）。有效性看 `clean-sequential-result.json` 的 `ok=true`、`coverage.ok=true`、
   `headStable=true` 与环境白名单差集为 0；`ShardPartitionTest` 落 shard B，单跑 A 不算验证分区。
 - **worktree Python 环境**：跑 `ContextEventReadContractIntegrationTest` 在 worktree 内必须显式传 `-Dxihe.context.python=<主检出 .venv 的 python>`（缺 `.venv` 会直接失败而非 skip）。

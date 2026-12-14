@@ -346,20 +346,6 @@ test('non-JSON needs --raw', async (t) => {
 });
 
 
-test('XIHE_CLI_DISABLE_API_ESCAPE=1 disables the escape hatch', async (t) => {
-  const cp = await startApiEscapeMock();
-  t.after(cp.close);
-
-  const result = await runCommand(['api', 'GET', '/api/v1/status', '--json'], {
-    env: { ...cp.env, XIHE_CLI_DISABLE_API_ESCAPE: '1' },
-    promptSecret: noPrompt,
-    stderr: sink(),
-  });
-
-  assert.equal(result.exitCode, 2);
-  assert.equal(result.error.code, 'API_ESCAPE_DISABLED');
-});
-
 
 // ── byte-capped, streaming response reads ───────────────────────────────────────
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Command/test coverage report for the XH CLI.
 // Sources of truth:
-//   * command registry: `packages/xihe-cli/index.mts` dispatch (`group === '…'` / `command === '…'`
-//     blocks) plus the usage lines in `help.mts` (the only evidence for 3-level commands such as
-//     `session participants list`).
+//   * command registry: the dispatch sources — `index.mts` plus its split-out dispatch library
+//     `index-dispatch-library.mts` — scanned for `group === '…'` / `command === '…'` blocks, plus
+//     the usage lines in `help.mts` (the only evidence for 3-level commands such as
+//     `session participants list`). Both files must be scanned: `me` / `models` /
+//     `api-input-types` / `api` dispatch from the library, so scanning only `index.mts`
+//     reports them as missing commands and keeps `groups.added` / the matrix red forever.
 //   * contract snapshot: the group and command lists below. They are frozen here on purpose so
 //     the gate stays dependency-free and reproducible with no external document.
 //   * test evidence: top-level `test('…')` blocks in `packages/xihe-cli/__tests__/*.test.mjs`.
@@ -19,7 +22,14 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const cliSource = fs.readFileSync(path.join(root, 'packages/xihe-cli/index.mts'), 'utf8');
+// 分派源会继续被拆（library / platform …），所以不写死文件名：扫 `index.mts` 与全部
+// `index-dispatch-*.mts`。新增分派模块时不需要再改本脚本，也就不会再出现
+// 「某个被拆出去的组被判成命令不存在」这类假红。
+const cliSources = fs
+    .readdirSync(path.join(root, 'packages/xihe-cli'))
+    .filter((name) => name === 'index.mts' || /^index-dispatch-[a-z]+\.mts$/.test(name))
+    .sort()
+    .map((name) => fs.readFileSync(path.join(root, 'packages/xihe-cli', name), 'utf8'));
 // The chat/session subcommand dispatch lives in its own module; its `command === '…'`
 // branches are part of the registry and must be scanned too.
 const chatSessionSource = fs.readFileSync(path.join(root, 'packages/xihe-cli/chat-session.mts'), 'utf8');
@@ -68,6 +78,7 @@ const MATRIX = [
 // occurrence is captured — the old single-match regex silently dropped the 2nd/3rd group.
 const groups = new Set();
 const dispatchCommands = new Set();
+for (const cliSource of cliSources) {
 let currentGroup = null;
 for (const line of cliSource.split('\n')) {
     const groupHits = [...line.matchAll(/group === '([\w-]+)'/g)];
@@ -82,6 +93,7 @@ for (const line of cliSource.split('\n')) {
         dispatchCommands.add(`${currentGroup} ${commandHit[1]}`);
     }
     if (/^ {4}\}/.test(line)) currentGroup = null;
+}
 }
 // chat-session.mjs dispatchers map to their groups by function name; each
 // `command === 'x'` branch (all alternates captured) registers `<group> <cmd>`.

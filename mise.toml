@@ -145,7 +145,7 @@ dir = "packages/runtime"
 run = "node packages/xihe-cli/bin.mjs test real"
 
 [tasks."test:mock"]
-run = "node ../../../internal/A03-xihe/test-governance/run-mock-shards.mjs --shards 3 --workers 4 --sequential"
+run = "pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4"
 dir = "packages/ui"
 env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
 
