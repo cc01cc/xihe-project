@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, unref } from "vue";
 import { routeLocationKey } from "vue-router";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
@@ -110,7 +110,7 @@ const { suggestions } = useChatPanelPrompts({
     openMembersPanel: () => emit("open-members-panel"),
     hasDefaultTo,
     workspaceScoped: () => workspaceScoped.value,
-    t: widenTranslate(t),
+    t,
 });
 
 const isStreaming = computed(() => chatStore.isStreaming(props.sessionId));

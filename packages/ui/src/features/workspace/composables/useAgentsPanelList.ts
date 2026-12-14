@@ -1,5 +1,5 @@
 import { computed, type Ref } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 import { logger } from "../../../lib/logger";
 import {
@@ -81,11 +81,7 @@ export function useAgentsPanelList(opts: {
             agents.value = await api.getWorkspaceAgents(opts.workspaceId());
         } catch (cause) {
             logger.warn("Load workspace agents failed", cause);
-            error.value = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("workspace.agentLoadFailed"),
-            );
+            error.value = causeErrorToastText(runtimeT, cause, t("workspace.agentLoadFailed"));
         } finally {
             loading.value = false;
         }
@@ -176,11 +172,7 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             capabilityState.value = "failed";
             logger.warn("Load agent capability failed", cause);
-            error.value = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("workspace.agentLoadFailed"),
-            );
+            error.value = causeErrorToastText(runtimeT, cause, t("workspace.agentLoadFailed"));
         }
     }
 
@@ -207,7 +199,7 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             logger.warn("Set default Workspace Agent failed", cause);
             defaultAgentError.value = presentCauseError(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("workspaceAgents.setDefaultFailed"),
             ).copy;
@@ -226,7 +218,7 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             logger.warn("Clear default Workspace Agent failed", cause);
             defaultAgentError.value = presentCauseError(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("workspaceAgents.clearDefaultFailed"),
             ).copy;
@@ -308,11 +300,7 @@ export function useAgentsPanelList(opts: {
             status.value = t("workspace.agentUnboundSuccess");
         } catch (cause) {
             logger.warn("Delete workspace agent failed", cause);
-            error.value = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("workspace.agentUnbindFailed"),
-            );
+            error.value = causeErrorToastText(runtimeT, cause, t("workspace.agentUnbindFailed"));
         } finally {
             saving.value = false;
         }

@@ -1,3 +1,5 @@
+import type { TypedTranslate } from "@/i18n/useT";
+
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useWindowSize } from "@vueuse/core";
 import { toast } from "vue-sonner";
@@ -28,7 +30,7 @@ interface WorkbenchLayoutOptions {
         resetWorkspaceScoped: () => void;
         loadTree: () => Promise<void> | void;
     };
-    t: (key: string) => string;
+    t: TypedTranslate;
 }
 
 export interface BlankDockTab {

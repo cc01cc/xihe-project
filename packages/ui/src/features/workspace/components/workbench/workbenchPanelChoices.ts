@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import { computed } from "vue";
 import type { ContainerId } from "../../lib/containers";
 import { AUDIT_PANEL_VIEW, SESSION_CONFIG_VIEW, isPaneView, paneTabId } from "../../lib/panelTabs";
@@ -10,7 +12,7 @@ import { dockPanelDefinition, dockTabLabel } from "../workspaceDockTabs";
 
 /** 面板选择器菜单所需的上下文（页签 id / 打开动作 / 会话身份）。 */
 export interface PanelChoiceContext {
-    t: (key: string) => string;
+    t: RuntimeTranslate;
     sessionId: () => string | null;
     sessionConfigTabId: () => DockTabId | null;
     clearBlankTab: (container: ContainerId) => boolean;

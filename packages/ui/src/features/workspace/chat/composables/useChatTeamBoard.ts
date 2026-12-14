@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { useTeamTasksStore } from "../../../../stores/teamTasks";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
@@ -12,12 +12,12 @@ import { chatSessionRoute } from "../sessionRoute";
  */
 export function useChatTeamBoard(opts: { sessionId: () => string }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
     const router = useRouter();
     const teamTasksStore = useTeamTasksStore();
 
     teamTasksStore.configure({
-        presentError: (cause) =>
-            causeErrorToastText(widenTranslate(t), cause, t("teamBoard.errorTitle")),
+        presentError: (cause) => causeErrorToastText(runtimeT, cause, t("teamBoard.errorTitle")),
     });
     watch(
         () => opts.sessionId(),

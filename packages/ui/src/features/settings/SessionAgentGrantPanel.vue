@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 
 import { request, workspaceHeaders } from "@/composables/api";
@@ -113,7 +113,7 @@ const freshDraft = (value: SessionGrantView): GrantDraft => freshDraftFrom(value
 const poolFor = (field: GrantField): string[] => poolForValue(view.value, toolCatalog.value, field);
 
 const optionsFor = (field: GrantField): GrantOption[] => optionsForValue(grantModel(), field);
-const sourceLabel = (source: string): string => sourceLabelFrom(widenTranslate(t), source);
+const sourceLabel = (source: string): string => sourceLabelFrom(runtimeT, source);
 const effectiveText = (field: GrantField): string => effectiveTextValue(grantModel(), field);
 const narrowedText = (field: GrantField): string => narrowedTextValue(grantModel(), field);
 
@@ -224,7 +224,7 @@ const canWrite = computed(() => Boolean(props.workspaceId) && view.value !== nul
 function errorCopy(cause: unknown, fallback: string): string {
     const problem = (cause as { problem?: { code?: string } } | null | undefined)?.problem;
     const key = problem?.code ? GRANT_ERROR_KEYS[problem.code] : "";
-    return key ? runtimeT(key) : presentCauseError(widenTranslate(t), cause, fallback).copy;
+    return key ? runtimeT(key) : presentCauseError(runtimeT, cause, fallback).copy;
 }
 
 function diagnosticText(code: string): string {
@@ -338,7 +338,7 @@ async function loadToolCatalog(sessionId: string, generation: number): Promise<v
         if (generation !== loadGeneration || sessionId !== props.sessionId) return;
         toolCatalog.value = [];
         toolCatalogError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.grantToolCatalogFailed"),
         ).copy;
@@ -375,7 +375,7 @@ async function load(sessionId: string | null = props.sessionId): Promise<void> {
     } catch (cause) {
         if (generation !== loadGeneration || sessionId !== props.sessionId) return;
         loadError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.grantLoadFailed"),
         ).copy;

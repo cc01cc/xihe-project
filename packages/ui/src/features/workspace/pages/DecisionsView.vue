@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Download, Plus, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
@@ -236,7 +236,7 @@ async function load(): Promise<void> {
         prepareFocusedScreen();
     } catch (cause) {
         decisions.value = null;
-        error.value = presentCauseError(widenTranslate(t), cause, copy.value.loadFailed);
+        error.value = presentCauseError(runtimeT, cause, copy.value.loadFailed);
     } finally {
         loading.value = false;
     }
@@ -307,11 +307,7 @@ async function createDecision(): Promise<void> {
         showCreate.value = false;
         await load();
     } catch (cause) {
-        createError.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            copy.value.createFailed,
-        ).copy;
+        createError.value = presentCauseError(runtimeT, cause, copy.value.createFailed).copy;
     } finally {
         createBusy.value = false;
     }
@@ -334,11 +330,7 @@ async function changeState(id: string, action: "effective" | "voided"): Promise<
         voidReason.value = "";
         await load();
     } catch (cause) {
-        actionError.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            copy.value.createFailed,
-        ).copy;
+        actionError.value = presentCauseError(runtimeT, cause, copy.value.createFailed).copy;
     } finally {
         actionBusy.value = "";
     }

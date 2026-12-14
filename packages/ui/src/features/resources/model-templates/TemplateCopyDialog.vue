@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import Dialog from "@/components/ui/dialog/Dialog.vue";
 import DialogContent from "@/components/ui/dialog/DialogContent.vue";
 import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
@@ -41,6 +41,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const name = ref("");
 const description = ref("");
 const bodySource = ref("");
@@ -154,13 +155,7 @@ function submit(publish: boolean): void {
                         }}
                     </p>
                     <p class="mt-0.5 text-muted-foreground">
-                        {{
-                            formatApiType(
-                                source.apiTypeId,
-                                source.apiTypeVersion,
-                                widenTranslate(t),
-                            )
-                        }}
+                        {{ formatApiType(source.apiTypeId, source.apiTypeVersion, runtimeT) }}
                     </p>
                 </div>
 
@@ -180,17 +175,11 @@ function submit(publish: boolean): void {
                             :key="`${option.apiTypeId}@${option.apiTypeVersion}`"
                             :value="`${option.apiTypeId}@${option.apiTypeVersion}`"
                         >
-                            {{
-                                formatApiType(
-                                    option.apiTypeId,
-                                    option.apiTypeVersion,
-                                    widenTranslate(t),
-                                )
-                            }}
+                            {{ formatApiType(option.apiTypeId, option.apiTypeVersion, runtimeT) }}
                         </option>
                     </select>
                     <span v-else class="text-sm text-muted-foreground">
-                        {{ formatApiType(apiTypeId, apiTypeVersion, widenTranslate(t)) }}
+                        {{ formatApiType(apiTypeId, apiTypeVersion, runtimeT) }}
                     </span>
                     <span class="text-xs leading-relaxed text-muted-foreground">
                         {{ t("resources.modelTemplates.copyTypeHint") }}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { validateField } from "../../../lib/formValidation";
 import { cronExpressionIssue } from "../../../lib/cronExpression";
 import { toast } from "vue-sonner";
@@ -49,6 +49,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT(),
+    runtimeT = useRuntimeT(),
     store = useScheduledTasksStore(),
     sessionStore = useSessionStore();
 
@@ -295,7 +296,7 @@ async function handleSubmit() {
     } catch (cause) {
         logger.warn("Create scheduled task failed", cause);
         const code = cause instanceof ApiError ? cause.problem.code : null;
-        const text = scheduledTaskErrorText(widenTranslate(t), cause);
+        const text = scheduledTaskErrorText(runtimeT, cause);
         // Field-shaped codes land on the field node; everything else is a form-level error.
         // Each declared parameter answers its own code, so the error lands on the field
         // that caused it instead of on the whole form.

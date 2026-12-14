@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import { Settings2 } from "@lucide/vue";
@@ -520,7 +520,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                 "
                             />
                             <span class="min-w-0 flex-1 truncate font-mono">
-                                {{ actionLabel(atom.actionClass, widenTranslate(t)) }}
+                                {{ actionLabel(atom.actionClass, runtimeT) }}
                             </span>
                             <span class="max-w-48 truncate text-muted-foreground">
                                 {{ atom.resource }}

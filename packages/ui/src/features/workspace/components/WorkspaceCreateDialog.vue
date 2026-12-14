@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { useAuthStore } from "../../../stores/auth";
 import { api, type MxcInstallSnapshot } from "../../../composables/api";
 import { createReason, mxcInstallReason, preflightReason } from "./workspaceCreateReasons";
@@ -396,7 +396,7 @@ async function runPreflight() {
                       ? host.reason
                       : null;
             if (cause) logger.error("Workspace capability preflight failed", cause);
-            byPath[hostPath] = cause ? preflightReason(widenTranslate(t), cause) : "";
+            byPath[hostPath] = cause ? preflightReason(t, cause) : "";
         }
         preflightByPath.value = byPath;
         // 任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
@@ -465,7 +465,7 @@ async function handleCreate() {
         emit("close");
         reset();
     } catch (cause) {
-        submitError.value = createReason(widenTranslate(t), cause);
+        submitError.value = createReason(t, cause);
         logger.error("Create workspace failed", cause);
         toast.error(submitError.value);
     } finally {

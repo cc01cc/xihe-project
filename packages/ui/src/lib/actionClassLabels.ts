@@ -10,6 +10,8 @@
  * 没登记再查动作动词词表（`read`/`write`/…）；两者都不命中就回退原码 ——
  * 诚实优先，不猜、不编名字。</p>
  */
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import { formatPermissionAtom } from "./permissionAtomLabels";
 
 /** 动作动词（CP 的 action-class 目录口径）。未登记的值回退原码。 */
@@ -29,7 +31,7 @@ const ACTION_VERB_KEYS: Record<string, string> = {
  */
 export function actionClassLabel(
     value: string | null | undefined,
-    translate: (key: string) => string,
+    translate: RuntimeTranslate,
 ): string {
     const code = (value ?? "").trim();
     if (!code) return "";

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../../../lib/actionClassLabels";
 import type {
     ApprovalPolicyMode,
@@ -357,7 +357,7 @@ const stateBadgeClass = computed(() => {
                                 data-testid="approval-evidence-action-class"
                                 class="break-all font-mono"
                             >
-                                {{ actionLabel(approval.policy.actionClass, widenTranslate(t)) }}
+                                {{ actionLabel(approval.policy.actionClass, runtimeT) }}
                             </dd>
                             <dt class="text-muted-foreground">
                                 {{ t("chat.approvalEvidenceShape") }}

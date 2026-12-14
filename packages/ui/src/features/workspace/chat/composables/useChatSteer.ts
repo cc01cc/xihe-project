@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { ApiError, api } from "../../../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../../../lib/errorMessages";
@@ -17,6 +17,7 @@ export function useChatSteer(opts: {
     followUpQueueMode: Ref<boolean>;
 }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
 
     const steerMode = ref(false);
     const steerTargetId = ref<string | null>(null);
@@ -60,7 +61,7 @@ export function useChatSteer(opts: {
 
     /** 逐码错误面（drawer sectionError 同款模式：码不同、补救不同）。 */
     function steerErrorPresentation(cause: unknown): ErrorPresentation {
-        const presentation = presentCauseError(widenTranslate(t), cause, t("steer.errorTitle"));
+        const presentation = presentCauseError(runtimeT, cause, t("steer.errorTitle"));
         const code = cause instanceof ApiError ? cause.problem.code : undefined;
         switch (code) {
             case "STEER_FORBIDDEN":

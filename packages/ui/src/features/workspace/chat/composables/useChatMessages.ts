@@ -1,5 +1,5 @@
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useChatStore } from "../stores/chat.ts";
 import { useConfigStore } from "../../../../stores/config";
@@ -45,6 +45,7 @@ export function useChatMessages(opts: {
     ) => Promise<void>;
 }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
     const chatStore = useChatStore();
     const sessionStore = useSessionStore();
     const configStore = useConfigStore();
@@ -118,7 +119,7 @@ export function useChatMessages(opts: {
         const notice = failedSendNotice.value;
         if (!notice) return null;
         const presentation = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             { problem: { code: notice.errorCode, detail: notice.error ?? undefined } },
             t("errors.requestFailed"),
         );
@@ -366,11 +367,7 @@ export function useChatMessages(opts: {
             if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId) return;
             logger.error("Failed to load session messages", cause);
             // 本地化文案加稳定错误码；英文 detail 只留在上面的 logger.error。
-            const message = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("chat.loadMessagesFailed"),
-            );
+            const message = causeErrorToastText(runtimeT, cause, t("chat.loadMessagesFailed"));
             historyErrorBySession.value = {
                 ...historyErrorBySession.value,
                 [sessionId]: message,
@@ -423,7 +420,7 @@ export function useChatMessages(opts: {
             if (!hasOlderMessages.value) olderExhausted.value = true;
         } catch (cause) {
             logger.error("Failed to load older messages", cause);
-            toast.error(causeErrorToastText(widenTranslate(t), cause, t("chat.loadOlderFailed")));
+            toast.error(causeErrorToastText(runtimeT, cause, t("chat.loadOlderFailed")));
         } finally {
             loadingOlder.value = false;
         }

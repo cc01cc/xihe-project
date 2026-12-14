@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import type { ErrorPresentation } from "../../../../lib/errorMessages";
 import {
     errorRecoveryActionsForCode,
@@ -35,7 +35,7 @@ const actions = computed(() => {
     if (!recovery.value) {
         return [{ id: "retry" as const, label: t("common.retry"), emphasis: "primary" as const }];
     }
-    return errorRecoveryActionsForCode(props.notice.errorCode, widenTranslate(t));
+    return errorRecoveryActionsForCode(props.notice.errorCode, runtimeT);
 });
 const alternative = computed(() =>
     recovery.value ? runtimeT(recovery.value.alternativeKey) : null,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { getActivePinia } from "pinia";
 import BaseModal from "../../../../components/shared/BaseModal.vue";
 import { api } from "../../../../composables/api";
@@ -56,6 +56,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const authStore = getActivePinia() ? useAuthStore() : null;
 const canWriteWorkspace = computed(() => authStore?.canWriteWorkspace ?? true);
 
@@ -358,7 +359,7 @@ async function submitClassification() {
             return;
         }
         classifyError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("chat.approvalClassifyFailed"),
         ).copy;

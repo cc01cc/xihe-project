@@ -1,6 +1,6 @@
 import { computed, watch } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 import { logger } from "../../../lib/logger";
 import { fetchPresetsFor, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
@@ -165,11 +165,7 @@ export function useAgentsPanelCapability(opts: {
         } catch (cause) {
             if (generation !== mcpGeneration) return;
             mcpState.value = "failed";
-            mcpError.value = presentCauseError(
-                widenTranslate(t),
-                cause,
-                t("workspace.agentMcpFailed"),
-            ).copy;
+            mcpError.value = presentCauseError(runtimeT, cause, t("workspace.agentMcpFailed")).copy;
         }
     }
 

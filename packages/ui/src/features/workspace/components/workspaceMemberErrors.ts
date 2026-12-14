@@ -1,14 +1,12 @@
+import type { RuntimeTranslate, TypedTranslate } from "@/i18n/useT";
+
 import { ApiError } from "../../../composables/api";
 
 export function memberErrorCode(cause: unknown): string {
     return cause instanceof ApiError ? cause.problem.code : "";
 }
 
-export function memberMessage(
-    cause: unknown,
-    fallbackKey: string,
-    t: (key: string) => string,
-): string {
+export function memberMessage(cause: unknown, fallbackKey: string, t: RuntimeTranslate): string {
     const code = memberErrorCode(cause);
     if (code === "USER_NOT_FOUND") return t("workspace.membersUserNotFound");
     if (code === "MEMBER_ALREADY_EXISTS") return t("workspace.membersAlreadyExists");
@@ -21,7 +19,7 @@ export function memberMessage(
 
 export function usernameMessage(
     error: "required" | "whitespace" | "length" | "pattern" | null,
-    t: (key: string) => string,
+    t: TypedTranslate,
 ): string {
     switch (error) {
         case "required":

@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useConfigStore } from "../../../../stores/config";
@@ -33,6 +33,7 @@ export function useChatFollowUpQueue(opts: {
     inputComponent: Ref<unknown>;
 }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
     const authStore = useAuthStore();
     const configStore = useConfigStore();
     const chatStore = useChatStore();
@@ -116,7 +117,7 @@ export function useChatFollowUpQueue(opts: {
             if (opts.sessionId() !== sessionId || requestId !== followUpQueueRequestId) return;
             // 瞬时面（错误条加 toast）= 本地化文案加稳定错误码。
             followUpQueueError.value = causeErrorToastText(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("chat.followUpQueueLoadFailed"),
             );
@@ -231,11 +232,7 @@ export function useChatFollowUpQueue(opts: {
             ) {
                 return;
             }
-            const message = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("chat.followUpQueueFailed"),
-            );
+            const message = causeErrorToastText(runtimeT, cause, t("chat.followUpQueueFailed"));
             followUpQueueError.value = message;
             logger.error("Failed to enqueue Session Follow-up", cause);
             toast.error(message);
@@ -270,11 +267,7 @@ export function useChatFollowUpQueue(opts: {
             ) {
                 return;
             }
-            const message = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("chat.followUpQueueFailed"),
-            );
+            const message = causeErrorToastText(runtimeT, cause, t("chat.followUpQueueFailed"));
             followUpQueueError.value = message;
             logger.error("Failed to withdraw Session Follow-up", cause);
             toast.error(message);
@@ -309,11 +302,7 @@ export function useChatFollowUpQueue(opts: {
             ) {
                 return;
             }
-            const message = causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("chat.followUpQueueFailed"),
-            );
+            const message = causeErrorToastText(runtimeT, cause, t("chat.followUpQueueFailed"));
             followUpQueueError.value = message;
             logger.error("Failed to continue Session Follow-up queue", cause);
             toast.error(message);

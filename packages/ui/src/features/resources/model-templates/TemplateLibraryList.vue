@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ChevronRight, LibraryBig } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { formatApiType } from "@/lib/apiTypeLabels";
@@ -85,13 +85,7 @@ function referenceCount(family: TemplateFamily): number {
                         </Badge>
                     </span>
                     <span class="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {{
-                            formatApiType(
-                                family.apiTypeId,
-                                family.apiTypeVersion,
-                                widenTranslate(t),
-                            )
-                        }}
+                        {{ formatApiType(family.apiTypeId, family.apiTypeVersion, runtimeT) }}
                     </span>
                     <span
                         class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"

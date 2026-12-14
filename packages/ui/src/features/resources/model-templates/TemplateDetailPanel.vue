@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { BookOpen, Copy, FileJson, GitCompareArrows, History, Link2, Pencil } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,13 +126,7 @@ function referenceCountFor(version: number): number {
                     {{ description }}
                 </p>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    {{
-                        formatApiType(
-                            selectedRow.apiTypeId,
-                            selectedRow.apiTypeVersion,
-                            widenTranslate(t),
-                        )
-                    }}
+                    {{ formatApiType(selectedRow.apiTypeId, selectedRow.apiTypeVersion, runtimeT) }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">

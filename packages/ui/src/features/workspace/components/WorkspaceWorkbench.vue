@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, watch, type ComponentPublicInstance } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { FolderTree, History, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { DOCK_WIDTH_DEFAULT, TREE_COLLAPSED_WIDTH } from "../../../composables/useWorkspaceLayout";
 import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
@@ -42,6 +42,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const ws = useWorkspaceStore();
 const tabScopeKey = computed(() => workbenchScopeKey(props.workspaceId, props.sessionId));
 provide(WORKBENCH_SCOPE_KEY, tabScopeKey);
@@ -53,7 +54,7 @@ const layoutState = useWorkbenchLayoutState({
     // 第二套页签语义。保留依赖与组件源码供后续重做，但产品入口在此冻结，不再读 flag。
     useDockview: () => false,
     ws,
-    t: widenTranslate(t),
+    t,
 });
 
 const tabModel = useWorkbenchTabModel({
@@ -61,7 +62,7 @@ const tabModel = useWorkbenchTabModel({
     sessionId: () => props.sessionId,
     isMobile: () => props.isMobile,
     activeFileName: () => ws.activeFile?.name ?? null,
-    t: widenTranslate(t),
+    t: runtimeT,
     layout: layoutState.layout,
     blankTabs: layoutState.blankTabs,
     activeBlankId: layoutState.activeBlankId,
@@ -80,7 +81,7 @@ const tabDrag = useWorkbenchTabDrag({
     workspaceId: () => props.workspaceId,
     scopeKey: () => tabScopeKey.value,
     isMobile: () => props.isMobile,
-    t: widenTranslate(t),
+    t,
     layout: layoutState.layout,
     blankTabs: layoutState.blankTabs,
     activeBlankId: layoutState.activeBlankId,

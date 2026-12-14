@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import { shortId } from "@/lib/shortId";
 import { toolLoadPolicy, toolNamespace, toolRisk } from "@/services/toolCatalog";
 import type { components } from "@/types/generated/openapi";
@@ -72,7 +74,7 @@ export const SOURCE_LABEL_KEYS: Record<string, string> = {
     workspace_default: "sessionSettings.grantSourceWorkspaceDefault",
 };
 
-type Translate = (key: string, named?: Record<string, unknown>) => string;
+type Translate = RuntimeTranslate;
 
 /** 派生所需的只读输入：全部来自调用方，函数本身不持状态。 */
 export interface GrantModel {

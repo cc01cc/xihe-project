@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Badge } from "../../../components/ui/badge";
 import { formatPermissionAtom } from "../../../lib/permissionAtomLabels";
 
@@ -33,6 +33,7 @@ defineProps<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 /**
  * 展示名 + 原始码：`check-atom-display` 只认 `atomDisplayLabel(` 这个本地化入口。
@@ -41,7 +42,7 @@ const t = useT();
  * `instance:admin (instance:admin)` 这种双写。显示名与技术名相同 ⇒ 只印一次。</p>
  */
 function atomDisplayLabel(code: string): string {
-    const display = formatPermissionAtom(code, widenTranslate(t));
+    const display = formatPermissionAtom(code, runtimeT);
     return display === code ? display : `${display} (${code})`;
 }
 

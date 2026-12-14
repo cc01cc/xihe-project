@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { FolderTree } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../stores/auth";
@@ -44,6 +44,7 @@ const route = useRoute(),
     auth = useAuthStore(),
     sessionStore = useSessionStore();
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const workspaceId = computed(() => {
     const value = route.params.workspaceId as string | undefined;
@@ -142,7 +143,7 @@ async function selectWorkspaceContext(): Promise<boolean> {
             await router.replace({ name: "workbench-home" });
             return false;
         }
-        toast.error(causeErrorToastText(widenTranslate(t), cause, t("workspace.loadFailed")));
+        toast.error(causeErrorToastText(runtimeT, cause, t("workspace.loadFailed")));
         logger.error("Load workspace root failed", cause);
         return false;
     }
@@ -181,9 +182,7 @@ async function submitAgentSession(
             logger.warn("Workspace default Agent rejected; falling back to the picker", cause);
             return null;
         }
-        toast.error(
-            causeErrorToastText(widenTranslate(t), cause, t("workspace.createSessionFailed")),
-        );
+        toast.error(causeErrorToastText(runtimeT, cause, t("workspace.createSessionFailed")));
         logger.error("Create session failed", cause);
         const code = cause instanceof ApiError ? cause.problem.code : "";
         if (code === "WORKSPACE_CONTEXT_REQUIRED" || code === "WORKSPACE_CONTEXT_CONFLICT") {
@@ -208,7 +207,7 @@ async function createSessionForWorkspace(): Promise<string | null> {
         await auth.selectWorkspace(workspaceId.value);
         workspaceAgents.value = await api.getWorkspaceAgents(workspaceId.value);
     } catch (cause) {
-        toast.error(causeErrorToastText(widenTranslate(t), cause, t("workspace.agentsLoadFailed")));
+        toast.error(causeErrorToastText(runtimeT, cause, t("workspace.agentsLoadFailed")));
         logger.error("Load Workspace Agents failed", cause);
         return null;
     }

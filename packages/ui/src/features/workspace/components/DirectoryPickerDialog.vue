@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { api, ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { causeErrorToastText } from "../../../lib/errorMessages";
@@ -56,6 +56,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const currentPath = ref(""),
     manualPath = ref(""),
@@ -109,7 +110,7 @@ function parentPath(path: string): string {
 }
 
 function readReason(cause: unknown): string {
-    return causeErrorToastText(widenTranslate(t), cause, t("workspace.sourceReadFailed"));
+    return causeErrorToastText(runtimeT, cause, t("workspace.sourceReadFailed"));
 }
 
 function sourcePathMessage(reason: SourcePathError): string {

@@ -1,6 +1,8 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import { auditActionLabel, auditResourceLabel } from "../../lib/settingsDisplayLabels";
 
-type Translate = (key: string, named?: Record<string, unknown>) => string;
+type Translate = RuntimeTranslate;
 
 /**
  * Workspace governance-log wording for actions that are common in this read surface but were

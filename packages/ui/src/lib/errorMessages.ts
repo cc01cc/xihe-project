@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 /**
  * Localized copy for a stable Problem/SSE error code.
  *
@@ -217,7 +219,7 @@ export interface ErrorInput {
 }
 
 export function presentError(
-    t: (key: string) => string,
+    t: RuntimeTranslate,
     { code, detail, fallback }: ErrorInput = {},
 ): ErrorPresentation {
     const normalized = (code ?? "").trim();
@@ -247,7 +249,7 @@ export function presentLocalError(copy: string): ErrorPresentation {
  * `composables/api`（避免 lib ←→ api 的循环），且任何带 `problem` 形状的错误都能正确降级。</p>
  */
 export function presentCauseError(
-    t: (key: string) => string,
+    t: RuntimeTranslate,
     cause: unknown,
     fallback: string,
 ): ErrorPresentation {
@@ -264,11 +266,7 @@ export function presentCauseError(
  * - 稳定错误码以 `（CODE）` 形式附在文案尾部，供用户报给管理员；
  * - 后端英文 `detail` **不进入 toast**，只留给调用方的 `logger` 诊断记录。
  */
-export function causeErrorToastText(
-    t: (key: string) => string,
-    cause: unknown,
-    fallback: string,
-): string {
+export function causeErrorToastText(t: RuntimeTranslate, cause: unknown, fallback: string): string {
     const presentation = presentCauseError(t, cause, fallback);
     const copy = presentation.copy === t("errors.unknownCode") ? fallback : presentation.copy;
     return presentation.code ? `${copy}（${presentation.code}）` : copy;

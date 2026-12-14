@@ -1,3 +1,5 @@
+import type { TypedTranslate } from "@/i18n/useT";
+
 import { computed, nextTick, ref, type Ref } from "vue";
 import { toast } from "vue-sonner";
 import {
@@ -27,7 +29,7 @@ interface WorkbenchTabDragOptions {
     workspaceId: () => string;
     scopeKey: () => string;
     isMobile: () => boolean;
-    t: (key: string) => string;
+    t: TypedTranslate;
     layout: Ref<WorkspaceLayoutState>;
     blankTabs: Ref<Record<ContainerId, BlankDockTab | null>>;
     activeBlankId: Ref<string | null>;

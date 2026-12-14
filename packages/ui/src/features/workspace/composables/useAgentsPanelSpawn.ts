@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { logger } from "../../../lib/logger";
 import { ApiError, api } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
@@ -13,6 +13,7 @@ import type { AgentsPanelState } from "./agentsPanelState";
  */
 export function useAgentsPanelSpawn(opts: { workspaceId: () => string; state: AgentsPanelState }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
     const { spawnPrincipalId, spawnSessions, spawnState, spawnError, spawnIncludeArchived } =
         opts.state;
     let spawnGeneration = 0;
@@ -54,7 +55,7 @@ export function useAgentsPanelSpawn(opts: { workspaceId: () => string; state: Ag
             }
             spawnState.value = "failed";
             spawnError.value = presentCauseError(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("workspace.agentDelegatedUnavailable"),
             ).copy;

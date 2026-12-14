@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { RefreshCw, Search, TriangleAlert } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
@@ -286,7 +286,7 @@ async function submitCopy(payload: {
     } catch (cause) {
         logger.warn("Model request template copy failed", cause);
         const presented = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("resources.modelTemplates.copySaveFailed"),
         );

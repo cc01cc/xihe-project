@@ -13,6 +13,8 @@
  * `job.source`/`job.scope` `:8751`/`:8752`。完整的 `Record<…>`（非 `Partial`）保留：
  * 契约加枚举值而这里没跟随时 `vue-tsc` 直接红。</p>
  */
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import type {
     WorkspaceBackendMaturity,
     WorkspaceExecutionMode,
@@ -25,7 +27,7 @@ import type {
 import { humanizeErrorCode } from "../../../lib/errorMessages";
 
 /** 渲染期求值的翻译入口（`vue-i18n` 的 `t` 够用，这里只声明用到的形态）。 */
-export type Translate = (key: string, named?: Record<string, unknown>) => string;
+export type Translate = RuntimeTranslate;
 
 /** 环境/运行时状态的样式与恢复提示键（原视图 `STATUS_META`）。 */
 export const STATUS_META: Record<string, { cls: string; recoveryKey: string }> = {

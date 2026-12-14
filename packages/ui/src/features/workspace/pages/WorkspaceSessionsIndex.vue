@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ChevronRight, MessageSquarePlus } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../../components/ui/button";
@@ -20,6 +20,7 @@ import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSes
 const props = withDefaults(defineProps<{ workspaceId: string; limit?: number }>(), { limit: 10 });
 const emit = defineEmits<{ open: [sessionId: string] }>();
 const t = useT();
+const runtimeT = useRuntimeT();
 const sessionStore = useSessionStore();
 const loading = ref(false);
 const error = ref<ErrorPresentation | null>(null);
@@ -48,7 +49,7 @@ async function load(): Promise<void> {
         await sessionStore.loadWorkspaceSessions(props.workspaceId, true);
     } catch (cause) {
         error.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("workspace.overviewRecentSessionsLoadFailed"),
         );

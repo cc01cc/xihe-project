@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
 import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
@@ -72,6 +72,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const K = "workspaceTask." as const;
 const detail = ref<WorkspaceTaskView | null>(null);
@@ -131,7 +132,7 @@ const selected = computed(
 );
 
 function presentError(cause: unknown): ErrorPresentation {
-    return presentCauseError(widenTranslate(t), cause, t("common.error"));
+    return presentCauseError(runtimeT, cause, t("common.error"));
 }
 
 function resetForm() {

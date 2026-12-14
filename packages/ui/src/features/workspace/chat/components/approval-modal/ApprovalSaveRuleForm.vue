@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../../../lib/actionClassLabels";
 import { validateField } from "../../../../../lib/formValidation";
 import type { ApprovalRequest } from "../../../../../types";
@@ -28,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const savedLayer = defineModel<"workspace" | "user">("layer", { required: true });
 const resource = defineModel<string>("resource", { required: true });
@@ -123,7 +124,7 @@ defineExpose({ confirmButton: saveConfirmButton });
                     </dt>
                     <dd class="font-mono">
                         {{
-                            actionLabel(approval.policy?.actionClass, widenTranslate(t)) ||
+                            actionLabel(approval.policy?.actionClass, runtimeT) ||
                             t("chat.approvalRuleActionClassDerived")
                         }}
                     </dd>

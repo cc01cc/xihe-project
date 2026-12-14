@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useT, widenTranslate, useRuntimeT } from "@/i18n/useT";
+import { useT, useRuntimeT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../stores/auth";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -234,7 +234,7 @@ async function handleRerun(task: ScheduledTask) {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Rerun scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
+        disposeError.value = scheduledTaskErrorText(runtimeT, cause);
         toast.error(disposeError.value);
     }
 }
@@ -255,7 +255,7 @@ async function handleRemove() {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Remove scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
+        disposeError.value = scheduledTaskErrorText(runtimeT, cause);
         toast.error(disposeError.value);
     }
 }
@@ -272,7 +272,7 @@ async function handleCancel() {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Cancel scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
+        disposeError.value = scheduledTaskErrorText(runtimeT, cause);
         toast.error(disposeError.value);
     }
 }

@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 /**
  * The single action contract for recoverable chat errors.
  *
@@ -72,7 +74,7 @@ export function isRecoverableErrorCode(code: string | undefined | null): boolean
  */
 export function errorRecoveryActionsForCode(
     code: string | undefined | null,
-    t: (key: string) => string,
+    t: RuntimeTranslate,
 ): ErrorRecoveryAction[] {
     const definition = errorRecoveryForCode(code);
     if (!definition) return [];

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { scheduledTaskErrorText, useScheduledTasksStore } from "../stores/scheduledTasks";
 import { validateField } from "../../../lib/formValidation";
@@ -39,6 +39,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT(),
+    runtimeT = useRuntimeT(),
     store = useScheduledTasksStore();
 
 /** datetime-local 值（本地时区墙钟）→ ISO-8601 UTC。 */
@@ -126,7 +127,7 @@ async function handleSubmit() {
         logger.warn("Postpone scheduled task failed", cause);
         // Server errors stay keyed by field name — reka clears the entry when the
         // user edits that field, which is the behaviour the old paragraph hand-rolled.
-        serverErrors.value = { at: scheduledTaskErrorText(widenTranslate(t), cause) };
+        serverErrors.value = { at: scheduledTaskErrorText(runtimeT, cause) };
     } finally {
         submitting.value = false;
     }

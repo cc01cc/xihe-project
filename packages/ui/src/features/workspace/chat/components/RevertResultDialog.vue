@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { FileDiff, X } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
@@ -106,7 +106,7 @@ async function openDiff(entry: CheckpointResultEntry) {
     } catch (cause) {
         if (generation !== diffGeneration) return;
         diffError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("chat.checkpointResultDiffFailed"),
         ).copy;

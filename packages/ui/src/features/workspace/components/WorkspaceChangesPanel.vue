@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { CircleAlert, FileDiff, RefreshCw, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -68,11 +68,7 @@ async function loadTimeline(force = false) {
         }
     } catch (cause) {
         if (generation !== timelineGeneration || props.workspaceId !== workspaceId) return;
-        timelineError.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            t("errors.requestFailed"),
-        );
+        timelineError.value = presentCauseError(runtimeT, cause, t("errors.requestFailed"));
         logger.warn("Failed to load workspace checkpoint timeline", cause);
     } finally {
         if (generation === timelineGeneration) timelineLoading.value = false;
@@ -120,11 +116,7 @@ async function confirmRestore(acknowledgeTypeChanges: string[]) {
     } catch (cause) {
         if (props.workspaceId !== workspaceId) return;
         // 弹窗内的失败提示：只给可读文案；原始 detail 由下面那行 logger.warn 留痕。
-        restoreError.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            t("chat.checkpointRevertFailed"),
-        );
+        restoreError.value = presentCauseError(runtimeT, cause, t("chat.checkpointRevertFailed"));
         logger.warn("Failed to execute workspace checkpoint restore", cause);
     } finally {
         restoreBusy.value = false;
@@ -171,7 +163,7 @@ async function loadGitStatus() {
     } catch (cause) {
         if (generation !== pendingGeneration || props.workspaceId !== workspaceId) return;
         pendingError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("workspace.diffPendingLoadFailed"),
         );

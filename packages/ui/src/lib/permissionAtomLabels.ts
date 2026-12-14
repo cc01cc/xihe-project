@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 /**
  * 能力原子（capability atom）是 CP 授权层的机器标识，形如
  * `credential_manage`、`CREATE_OWN_AGENT`。设置区正文直接显示裸值等于把内部标识端给用户，
@@ -28,7 +30,7 @@ export function permissionAtomLabelKey(atom: string | null | undefined): string 
  */
 export function formatPermissionAtom(
     atom: string | null | undefined,
-    translate: (key: string) => string,
+    translate: RuntimeTranslate,
 ): string {
     const code = (atom ?? "").trim();
     if (!code) return "";

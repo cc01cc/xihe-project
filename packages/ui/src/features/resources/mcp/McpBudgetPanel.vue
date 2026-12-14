@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, useId, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Info, Plus } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { useRouter } from "vue-router";
@@ -54,6 +54,7 @@ const props = withDefaults(
 );
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const serverNamesListId = `mcp-budget-server-names-${useId()}`;
 
@@ -319,7 +320,7 @@ async function save(): Promise<void> {
         toast.success(t("settings.instanceResources.mcpBudget.saved"));
     } catch (cause) {
         const presented = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("settings.instanceResources.mcpBudget.saveFailed"),
         );
@@ -484,7 +485,7 @@ onMounted(load);
                 >
                     {{
                         presentCauseError(
-                            widenTranslate(t),
+                            runtimeT,
                             loadCause,
                             t("settings.instanceResources.mcpBudget.loadFailed"),
                         ).copy

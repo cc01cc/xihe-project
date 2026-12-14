@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import type { Ref } from "vue";
 import type { ContainerId } from "../../lib/containers";
 import { paneTabContainer } from "../../lib/panelTabs";
@@ -11,7 +13,7 @@ export interface WorkbenchTabOptions {
     sessionId: () => string | null;
     isMobile: () => boolean;
     activeFileName: () => string | null;
-    t: (key: string) => string;
+    t: RuntimeTranslate;
     layout: Ref<WorkspaceLayoutState>;
     blankTabs: Ref<Record<ContainerId, BlankDockTab | null>>;
     activeBlankId: Ref<string | null>;

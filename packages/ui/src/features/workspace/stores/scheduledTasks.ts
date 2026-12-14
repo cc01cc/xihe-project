@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ApiError, api, request } from "../../../composables/api";
@@ -69,7 +71,7 @@ const SCHEDULED_TASK_ERROR_KEYS: Record<string, string> = {
     SCHEDULED_TASK_NOT_FOUND: "errNotFound",
 };
 
-export function scheduledTaskErrorText(t: (key: string) => string, cause: unknown): string {
+export function scheduledTaskErrorText(t: RuntimeTranslate, cause: unknown): string {
     const code = cause instanceof ApiError ? cause.problem.code : undefined;
     const key = code === undefined ? undefined : SCHEDULED_TASK_ERROR_KEYS[code];
     if (key) return t(`workspace.scheduledTasks.${key}`);

@@ -2,6 +2,8 @@
  * composer 工具条动作表（左：附件/权限/模型，右：发送/停止）。
 
  */
+import type { TypedTranslate } from "@/i18n/useT";
+
 import { computed, markRaw, type ComputedRef, type Ref } from "vue";
 import { CornerUpRight, Send, Square } from "@lucide/vue";
 import ImageUpload from "../../../../../components/multimodal/ImageUpload.vue";
@@ -29,7 +31,7 @@ export function useToolbarActions(deps: {
     addAttachment: (files: File[]) => void;
     addAttachmentBlob: (blob: Blob) => void;
     handleTranscript: (text: string) => void;
-    t: (key: string) => string;
+    t: TypedTranslate;
 }): ComputedRef<ToolbarAction[]> {
     return computed<ToolbarAction[]>(() => {
         const streaming = Boolean(deps.isStreaming()),

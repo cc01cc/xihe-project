@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { api, ApiError, isExecutionModeSwitchProbeFailure } from "../../../composables/api";
 import { useAuthStore } from "../../../stores/auth";
 import { discloseHostPath, type HostPathPrincipal } from "../lib/hostPathDisclosure";
@@ -29,6 +29,7 @@ type Environment = Awaited<ReturnType<typeof api.getWorkspaceEnvironment>>;
 const route = useRoute(),
     auth = useAuthStore();
 const t = useT();
+const runtimeT = useRuntimeT();
 const environment = ref<Environment | null>(null),
     jobs = ref<WorkspaceJob[]>([]),
     loading = ref(false),
@@ -83,7 +84,7 @@ async function handleRelease() {
         releaseError.value =
             code === "WORKSPACE_BUSY"
                 ? t("workspace.releaseBusyError")
-                : causeErrorToastText(widenTranslate(t), cause, t("workspace.releaseFailed"));
+                : causeErrorToastText(runtimeT, cause, t("workspace.releaseFailed"));
         toast.error(releaseError.value);
     } finally {
         releasing.value = false;
@@ -184,11 +185,7 @@ async function loadEnvironment() {
             );
         }
     } catch (cause) {
-        error.value = causeErrorToastText(
-            widenTranslate(t),
-            cause,
-            t("workspace.environmentLoadFailed"),
-        );
+        error.value = causeErrorToastText(runtimeT, cause, t("workspace.environmentLoadFailed"));
     } finally {
         loading.value = false;
     }
@@ -216,11 +213,7 @@ async function handleExecutionModeChange(value: string) {
             toast.error(t("workspace.executionModeMxcFailed"));
         } else {
             toast.error(
-                causeErrorToastText(
-                    widenTranslate(t),
-                    cause,
-                    t("workspace.executionModeUpdateFailed"),
-                ),
+                causeErrorToastText(runtimeT, cause, t("workspace.executionModeUpdateFailed")),
             );
         }
     } finally {
@@ -244,11 +237,7 @@ async function handlePrepare() {
         logger.error("Prepare workspace failed", cause);
         prepareError.value = t("workspace.environmentMaterializeStartFailed");
         toast.error(
-            causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("workspace.environmentMaterializeStartFailed"),
-            ),
+            causeErrorToastText(runtimeT, cause, t("workspace.environmentMaterializeStartFailed")),
         );
         preparing.value = false;
     }

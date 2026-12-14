@@ -1,6 +1,8 @@
+import type { TypedTranslate } from "@/i18n/useT";
+
 import { ApiError } from "../../../composables/api";
 
-type Translate = (key: string) => string;
+type Translate = TypedTranslate;
 
 /** 预检失败的可读原因：先按稳定错误码映射，再回落到 CP detail / 客户端兜底文案。 */
 export function preflightReason(t: Translate, cause: unknown): string {

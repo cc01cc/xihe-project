@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import type { Diagnostic, ToolCall } from "../../../../types";
 import { ApiError, api } from "../../../../composables/api";
 import {
@@ -115,9 +115,7 @@ const refusalHint = computed(() => {
     return key ? runtimeT(key) : t("chat.toolRefusedHint");
 });
 const grantRecovery = computed(() => errorRecoveryForCode(refusalCode.value));
-const grantActions = computed(() =>
-    errorRecoveryActionsForCode(refusalCode.value, widenTranslate(t)),
-);
+const grantActions = computed(() => errorRecoveryActionsForCode(refusalCode.value, runtimeT));
 const grantContext = computed(() => t("chat.toolGrantContext", { tool: props.toolCall.name }));
 const statusLabel = computed(() => {
     if (!refusalCode.value) {
@@ -224,13 +222,9 @@ async function submitJobCancel() {
                     ? t("chat.jobCancelUnconfirmed")
                     : err.problem.code === "RUNTIME_UNAVAILABLE"
                       ? t("chat.jobCancelUnavailable")
-                      : causeErrorToastText(widenTranslate(t), err, t("chat.jobCancelFailed"));
+                      : causeErrorToastText(runtimeT, err, t("chat.jobCancelFailed"));
         } else {
-            cancelError.value = causeErrorToastText(
-                widenTranslate(t),
-                err,
-                t("chat.jobCancelFailed"),
-            );
+            cancelError.value = causeErrorToastText(runtimeT, err, t("chat.jobCancelFailed"));
         }
     } finally {
         cancelPending.value = false;
@@ -273,17 +267,9 @@ async function loadJobOutput(reset: boolean) {
                       ? t("chat.jobOutputExpired")
                       : err.problem.code === "RUNTIME_UNAVAILABLE"
                         ? t("chat.jobOutputUnavailable")
-                        : causeErrorToastText(
-                              widenTranslate(t),
-                              err,
-                              t("chat.jobOutputLoadFailed"),
-                          );
+                        : causeErrorToastText(runtimeT, err, t("chat.jobOutputLoadFailed"));
         } else {
-            jobError.value = causeErrorToastText(
-                widenTranslate(t),
-                err,
-                t("chat.jobOutputLoadFailed"),
-            );
+            jobError.value = causeErrorToastText(runtimeT, err, t("chat.jobOutputLoadFailed"));
         }
     } finally {
         jobLoading.value = false;

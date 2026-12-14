@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { api } from "@/composables/api";
 import type { ApiRunWorkingRoot, ApiSession, ApiWorkspaceRoot } from "@/composables/api";
@@ -15,6 +15,7 @@ const props = defineProps<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
 
@@ -119,7 +120,7 @@ async function loadDetail(): Promise<void> {
     } catch (cause) {
         if (generation !== detailGeneration) return;
         error.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.workingRootReadFailed"),
         ).copy;
@@ -172,7 +173,7 @@ async function persist(patch: { workingRootId?: string | null; clearWorkingRoot?
         toast.success(t("sessionSettings.workingRootSaved"));
     } catch (cause) {
         error.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.workingRootSaveFailed"),
         ).copy;
@@ -204,7 +205,7 @@ async function rebindDefault(rootId: string): Promise<void> {
         await loadDetail();
     } catch (cause) {
         error.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.workingRootDefaultSaveFailed"),
         ).copy;

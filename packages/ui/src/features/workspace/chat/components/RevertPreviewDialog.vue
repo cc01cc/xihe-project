@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ChevronDown, ChevronUp } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
@@ -34,6 +34,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const loading = ref(false),
     loadError = ref<string | null>(null),
@@ -152,7 +153,7 @@ async function loadPreview() {
         )
             return;
         loadError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("chat.checkpointPreviewFailed"),
         ).copy;

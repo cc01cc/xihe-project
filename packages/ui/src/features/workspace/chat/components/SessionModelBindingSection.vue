@@ -13,7 +13,7 @@
  * 当"未提供"，全空是 no-op）。</p>
  */
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { request, type ApiSession } from "../../../../composables/api";
 import { useAuthStore } from "../../../../stores/auth";
@@ -255,13 +255,11 @@ async function saveOverride(): Promise<void> {
     } catch (cause) {
         if (props.sessionId !== sessionId) return;
         modelError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.modelSaveFailed"),
         ).copy;
-        toast.error(
-            causeErrorToastText(widenTranslate(t), cause, t("sessionSettings.modelSaveFailed")),
-        );
+        toast.error(causeErrorToastText(runtimeT, cause, t("sessionSettings.modelSaveFailed")));
         logger.warn("Session model binding save failed", cause);
     } finally {
         modelBusy.value = false;
@@ -287,13 +285,11 @@ async function clearOverride(): Promise<void> {
     } catch (cause) {
         if (props.sessionId !== sessionId) return;
         modelError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.modelClearFailed"),
         ).copy;
-        toast.error(
-            causeErrorToastText(widenTranslate(t), cause, t("sessionSettings.modelClearFailed")),
-        );
+        toast.error(causeErrorToastText(runtimeT, cause, t("sessionSettings.modelClearFailed")));
         logger.warn("Session model binding clear failed", cause);
     } finally {
         modelBusy.value = false;

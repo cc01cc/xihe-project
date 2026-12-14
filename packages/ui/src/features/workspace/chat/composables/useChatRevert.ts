@@ -1,5 +1,5 @@
 import { ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useCheckpointStore } from "../../../../stores/checkpoint";
@@ -16,6 +16,7 @@ import type { CheckpointResult } from "../../../../types";
  */
 export function useChatRevert(opts: { sessionId: () => string }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
     const authStore = useAuthStore();
     const checkpointStore = useCheckpointStore();
 
@@ -73,7 +74,7 @@ export function useChatRevert(opts: { sessionId: () => string }) {
                 return;
             }
             revertError.value = presentCauseError(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("chat.checkpointRevertFailed"),
             ).copy;

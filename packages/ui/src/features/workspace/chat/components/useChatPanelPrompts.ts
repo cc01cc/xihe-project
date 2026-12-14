@@ -1,3 +1,5 @@
+import type { TypedTranslate } from "@/i18n/useT";
+
 import { computed, nextTick, watch, type Ref } from "vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
@@ -13,7 +15,7 @@ export function useChatPanelPrompts(deps: {
     openMembersPanel: () => void;
     hasDefaultTo: Ref<boolean>;
     workspaceScoped: () => boolean;
-    t: (key: string) => string;
+    t: TypedTranslate;
 }) {
     const zeroAgentFocusHandled = new Set<string>();
     watch(

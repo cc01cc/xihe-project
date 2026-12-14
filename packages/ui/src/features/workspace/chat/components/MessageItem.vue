@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import type { AttachmentFile, Message, MessagePart } from "../../../../types";
 import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import { participantDisplayName, participantInitials } from "../../components/participantInitials";
@@ -423,7 +423,7 @@ const failureTargetPrefix = computed(() => {
 // The code and raw detail move into Technical details instead of being prefixed to the copy.
 const recoverableError = computed(() => errorRecoveryForCode(props.message.errorCode));
 const recoveryActions = computed(() =>
-    errorRecoveryActionsForCode(props.message.errorCode, widenTranslate(t)),
+    errorRecoveryActionsForCode(props.message.errorCode, runtimeT),
 );
 const recoveryAlternative = computed(() =>
     recoverableError.value ? runtimeT(recoverableError.value.alternativeKey) : null,

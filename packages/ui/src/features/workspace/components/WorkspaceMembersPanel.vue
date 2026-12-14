@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { api, type ApiWorkspaceMember } from "../../../composables/api";
@@ -29,6 +29,7 @@ const emit = defineEmits<{ added: [member: ApiWorkspaceMember] }>();
 const addFormInteractive = computed(() => props.readonly === false);
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const addRowContainer = useTemplateRef<HTMLElement>("addRowContainer");
 
@@ -60,7 +61,7 @@ const addUsernameLabelId = `ws-members-add-username-label-${useId()}`;
 const addUsernameError = computed(() => usernameError(addUsername.value));
 
 const addUsernameMessage = computed(() => {
-    return usernameMessage(addUsernameError.value, widenTranslate(t));
+    return usernameMessage(addUsernameError.value, t);
 });
 
 async function handleAdd() {
@@ -86,7 +87,7 @@ async function handleAdd() {
         logger.warn("Failed to add workspace member", cause);
         // 可读文案 + 稳定错误码（两个都在，toast 与内联行同一串）。
         const message = withErrorCode(
-            memberMessage(cause, "workspace.membersActionFailed", widenTranslate(t)),
+            memberMessage(cause, "workspace.membersActionFailed", runtimeT),
             memberErrorCode(cause),
         );
         addError.value = message;

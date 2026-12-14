@@ -18,7 +18,7 @@
  * 所以各自一个 testid、各自一个出口，且永不写在同一块里。</p>
  */
 import { computed, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import {
     ChevronRight,
@@ -59,6 +59,7 @@ import WorkspaceGroupSessionPager from "./WorkspaceGroupSessionPager.vue";
 const { showSessions = true } = defineProps<{ showSessions?: boolean }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
@@ -214,11 +215,7 @@ async function loadStandalone(): Promise<void> {
         await sessionStore.loadWorkspacelessSessions();
     } catch (cause) {
         // 左栏错误行同样只给本地化文案与稳定错误码，不直出 CP 英文 detail。
-        standaloneError.value = causeErrorToastText(
-            widenTranslate(t),
-            cause,
-            t("sidebar.standaloneFailed"),
-        );
+        standaloneError.value = causeErrorToastText(runtimeT, cause, t("sidebar.standaloneFailed"));
         logger.error("Load standalone sessions failed", cause);
     } finally {
         standaloneLoading.value = false;
@@ -232,7 +229,7 @@ function retryStandalone(): void {
         },
         (cause: unknown) => {
             standaloneError.value = causeErrorToastText(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 t("sidebar.standaloneFailed"),
             );
@@ -285,7 +282,7 @@ async function loadWorkspaces(): Promise<void> {
     try {
         workspaces.value = await api.listWorkspaces();
     } catch (cause) {
-        const error = causeErrorToastText(widenTranslate(t), cause, t("sidebar.groupsFailed"));
+        const error = causeErrorToastText(runtimeT, cause, t("sidebar.groupsFailed"));
         const currentWorkspace = auth.workspace;
         if (currentWorkspace) {
             workspaces.value = [
@@ -335,11 +332,7 @@ async function ensureGroup(workspaceId: string, force = false): Promise<void> {
     } catch (cause) {
         failedGroups.value = {
             ...failedGroups.value,
-            [workspaceId]: causeErrorToastText(
-                widenTranslate(t),
-                cause,
-                t("sidebar.groupSessionsFailed"),
-            ),
+            [workspaceId]: causeErrorToastText(runtimeT, cause, t("sidebar.groupSessionsFailed")),
         };
         logger.error("Load sessions for a workspace group failed", { workspaceId, cause });
     } finally {
@@ -444,7 +437,7 @@ watch(
         if (standaloneExpanded.value) {
             void sessionStore.loadWorkspacelessSessions(true).catch((cause: unknown) => {
                 standaloneError.value = causeErrorToastText(
-                    widenTranslate(t),
+                    runtimeT,
                     cause,
                     t("sidebar.standaloneFailed"),
                 );

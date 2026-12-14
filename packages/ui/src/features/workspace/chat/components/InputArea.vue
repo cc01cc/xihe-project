@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, inject, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useAuthStore } from "../../../../stores/auth";
@@ -299,7 +299,7 @@ const toolbarActions = useToolbarActions({
     addAttachment,
     addAttachmentBlob,
     handleTranscript,
-    t: widenTranslate(t),
+    t,
 });
 
 async function handleSend() {

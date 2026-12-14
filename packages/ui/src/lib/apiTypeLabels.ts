@@ -1,3 +1,5 @@
+import type { RuntimeTranslate } from "@/i18n/useT";
+
 /**
  * API Type 是 CP 目录（`/api-input-types`）里的技术标识，形如
  * `anthropic-messages@1`。设置区正文直接显示裸值等于把 wire 词表端到用户面前，
@@ -27,7 +29,7 @@ export function apiTypeLabelKey(apiTypeId: string | null | undefined): string | 
 export function formatApiType(
     apiTypeId: string | null | undefined,
     version: number | null | undefined,
-    translate: (key: string) => string,
+    translate: RuntimeTranslate,
 ): string {
     const id = (apiTypeId ?? "").trim();
     const labelKey = apiTypeLabelKey(id);

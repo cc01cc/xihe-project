@@ -15,7 +15,7 @@
  * current digest and returns the freshly rendered snapshot, so a conflict keeps the draft.
  */
 import { computed, reactive, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
@@ -136,7 +136,7 @@ async function loadMeta(sessionId: string | null): Promise<void> {
                     // rows. Anything else is a real failure, not a silent empty domain.
                     if (!isConfigMetaUnreadable(cause)) {
                         metaError.value = presentCauseError(
-                            widenTranslate(t),
+                            runtimeT,
                             cause,
                             t("sessionSettings.configSnapshotReadFailed"),
                         ).copy;
@@ -273,7 +273,7 @@ async function resetRow(row: SessionConfigRow): Promise<void> {
     } catch (cause) {
         conflict.value = isSessionConfigConflict(cause);
         saveError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             conflict.value
                 ? t("sessionSettings.configEditorConflict")
@@ -326,7 +326,7 @@ async function save(): Promise<void> {
             saveError.value = t("sessionSettings.configEditorUnknownKey");
         } else {
             saveError.value = presentCauseError(
-                widenTranslate(t),
+                runtimeT,
                 cause,
                 conflict.value
                     ? t("sessionSettings.configEditorConflict")
@@ -351,7 +351,7 @@ async function reloadAfterConflict(): Promise<void> {
         await loadMeta(props.sessionId);
     } catch (cause) {
         saveError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.configSnapshotReadFailed"),
         ).copy;

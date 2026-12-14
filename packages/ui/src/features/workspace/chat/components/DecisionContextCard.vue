@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { BookOpenCheck, RefreshCw } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { request, workspaceHeaders } from "../../../../composables/api";
@@ -40,6 +40,7 @@ const props = defineProps<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const rows = ref<DecisionContextItem[] | null>(null);
 const loading = ref(false);
 const error = ref("");
@@ -121,7 +122,7 @@ async function load(): Promise<void> {
     } catch (cause) {
         rows.value = null;
         error.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("sessionSettings.relatedDecisionsLoadFailed"),
         ).copy;

@@ -15,7 +15,7 @@
  * `parseFocusTarget` 的一次兼容输入，页面本身不再另造协议。
  */
 import { computed, onMounted, ref } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { Megaphone, Plus, RefreshCw, MessageCircleQuestion } from "@lucide/vue";
 import { storeToRefs } from "pinia";
@@ -387,7 +387,7 @@ async function publishAnnouncement(): Promise<void> {
         await reloadAnnouncements();
     } catch (cause) {
         publishError.value = presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             cause,
             t("userQuestions.announcements.publishFailed"),
         ).copy;

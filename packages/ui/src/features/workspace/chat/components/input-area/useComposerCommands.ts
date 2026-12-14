@@ -3,7 +3,7 @@
 
  */
 import type { Ref } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { api } from "../../../../../composables/api";
 import { causeErrorToastText } from "../../../../../lib/errorMessages";
@@ -78,7 +78,7 @@ export function useComposerCommands(deps: {
         } catch (error) {
             logCommandFailure({ command: "/export", sessionId: deps.sessionId() }, error);
             // 本地化文案与稳定错误码；英文 detail 只留在 logCommandFailure 的诊断记录里。
-            toast.error(causeErrorToastText(widenTranslate(t), error, t("chat.commands.failed")));
+            toast.error(causeErrorToastText(runtimeT, error, t("chat.commands.failed")));
         } finally {
             // The click has already handed the blob to the browser; a leaked object URL would pin the
             // whole session export in memory.
