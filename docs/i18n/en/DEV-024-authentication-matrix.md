@@ -50,7 +50,7 @@ The MCP logical endpoint has **no protocol session**: CP neither issues nor acce
 | L1 | Browser/external → CP public API | → CP | User JWT | `JwtAuthenticationFilter` + `SecurityConfig` | 401 `AUTHORIZATION_REQUIRED` / 403 `FORBIDDEN` |
 | L2 | CP → Agent internal API | CP → Agent | `XIHE_AGENT_API_TOKEN` | Python `api/shared.py` | 403 `Forbidden: invalid API token` |
 | L3 | Agent → CP internal API | Agent → CP | `XIHE_AGENT_API_TOKEN` | `InternalTokenFilter` | 401 / 403 |
-| L4 | CP → Runtime internal API | CP → Runtime | `XIHE_RUNTIME_INBOUND_TOKEN` | `has_runtime_service_auth` | 401 `AUTHORIZATION_REQUIRED` |
+| L4 | CP → Runtime internal API | CP → Runtime | `XIHE_RUNTIME_INBOUND_TOKEN` | `has_inbound_auth` (header `X-Runtime-Inbound-Token`) | 401 `AUTHORIZATION_REQUIRED` |
 | L5 | Runtime → CP (Channel WS upgrade) | Runtime → CP | `XIHE_RUNTIME_SERVICE_TOKEN` | `ChannelHandshakeInterceptor` | Handshake rejected |
 | L6 | Runtime → upstream remote MCP server | Runtime → external | That server's own OAuth / resource credential | `packages/runtime/src/remote_mcp/mod.rs` | Decided upstream |
 | L7 | User → third-party OAuth provider | Browser → external | Authorization Code + PKCE | `OAuthController` / `OAuthTokenBroker` | Callback error page |

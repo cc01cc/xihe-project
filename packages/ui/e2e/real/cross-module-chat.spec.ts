@@ -11,8 +11,12 @@ import { ensureWorkspace } from "./helpers/workspace";
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`,
-    SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN;
-if (!SERVICE_TOKEN) throw new Error("XIHE_CP_API_TOKEN must be set for real E2E");
+    // Runtime inbound credential (CP→Runtime direct calls).
+    RUNTIME_INBOUND_TOKEN = process.env.XIHE_RUNTIME_INBOUND_TOKEN,
+    // Runtime→CP infrastructure credential (the OAuth token broker path).
+    RUNTIME_SERVICE_TOKEN = process.env.XIHE_RUNTIME_SERVICE_TOKEN;
+if (!RUNTIME_INBOUND_TOKEN) throw new Error("XIHE_RUNTIME_INBOUND_TOKEN must be set for real E2E");
+if (!RUNTIME_SERVICE_TOKEN) throw new Error("XIHE_RUNTIME_SERVICE_TOKEN must be set for real E2E");
 // Single source of truth for the logical MCP generation:
 // packages/runtime/src/mcp_protocol.rs (STATELESS_PROTOCOL_VERSION) and
 // McpProxyController.STATELESS_PROTOCOL_VERSION (Java) must both stay on this value.
@@ -417,7 +421,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         for (let attempt = 0; attempt < 8; attempt += 1) {
             response = await request.post(runtimeUrl, {
                 headers: {
-                    Authorization: `Bearer ${SERVICE_TOKEN}`,
+                    "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                     "Content-Type": "application/json",
                 },
                 data: {
@@ -448,7 +452,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         };
         const refreshed = await request.post(`${CP_URL}/internal/v1/oauth/token`, {
             headers: {
-                Authorization: `Bearer ${SERVICE_TOKEN}`,
+                Authorization: `Bearer ${RUNTIME_SERVICE_TOKEN}`,
                 "Content-Type": "application/json",
             },
             data: brokerRequest,
@@ -466,7 +470,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         expect(revoke.ok()).toBe(true);
         const afterRevoke = await request.post(`${CP_URL}/internal/v1/oauth/token`, {
             headers: {
-                Authorization: `Bearer ${SERVICE_TOKEN}`,
+                Authorization: `Bearer ${RUNTIME_SERVICE_TOKEN}`,
                 "Content-Type": "application/json",
             },
             data: brokerRequest,

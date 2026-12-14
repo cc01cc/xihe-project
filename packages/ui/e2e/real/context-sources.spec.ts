@@ -18,7 +18,10 @@ import { openContextPanel } from "../helpers/context-panel";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 const RUNTIME_URL = `http://localhost:${process.env.XIHE_RUNTIME_PORT || "12633"}`;
-const SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "dev-token-not-secure";
+// Runtime inbound credential (CP→Runtime), carried in X-Runtime-Inbound-Token
+// (runtime_auth.rs:11,104-116). No default: the public dev token is rejected by
+// the Runtime security gate and the stack generates a distinct secret.
+const RUNTIME_INBOUND_TOKEN = process.env.XIHE_RUNTIME_INBOUND_TOKEN ?? "";
 const EVIDENCE_DIR = evidenceDir("plan-0340-context-sources");
 
 /**
@@ -42,7 +45,7 @@ test.describe("@host PLAN-0340 U1/U2 context sources", () => {
         const res = await request.post(
             `${RUNTIME_URL}/internal/v1/runtime/workspaces/${sharedWs}/files/write/AGENTS.md`,
             {
-                headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                headers: { "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN },
                 data: Buffer.from(body, "utf8"),
             },
         );

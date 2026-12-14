@@ -198,8 +198,10 @@ async function spawnRuntime(): Promise<void> {
             env: {
                 ...process.env,
                 XIHE_ENV: "dev",
-                XIHE_CP_API_TOKEN: process.env.XIHE_CP_API_TOKEN ?? "",
-                XIHE_AGENT_API_TOKEN: process.env.XIHE_CP_API_TOKEN ?? "",
+                // The Runtime reads only its two directional credentials
+                // (runtime_auth.rs:11-12, validate_startup at :91).
+                XIHE_RUNTIME_INBOUND_TOKEN: process.env.XIHE_RUNTIME_INBOUND_TOKEN ?? "",
+                XIHE_RUNTIME_SERVICE_TOKEN: process.env.XIHE_RUNTIME_SERVICE_TOKEN ?? "",
                 XIHE_E2E_RUN_ID: process.env.XIHE_E2E_RUN_ID ?? "",
                 XIHE_WORKSPACE_HOST_ROOT: HOST_ROOT,
                 XIHE_LOG_DIR: path.join(HOST_ROOT, "logs"),

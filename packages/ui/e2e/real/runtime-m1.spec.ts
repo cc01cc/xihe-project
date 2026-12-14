@@ -9,8 +9,10 @@ import { dockerFrozenIncluded, dockerFrozenReason } from "./helpers/docker-froze
 
 const RUNTIME_URL = `http://localhost:${process.env.XIHE_RUNTIME_PORT || "12633"}`;
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`,
-    SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN;
-if (!SERVICE_TOKEN) throw new Error("XIHE_CP_API_TOKEN must be set for real E2E");
+    // Runtime reads its own inbound credential and expects it in the
+    // X-Runtime-Inbound-Token header (runtime_auth.rs:11,104-116), never as a Bearer.
+    RUNTIME_INBOUND_TOKEN = process.env.XIHE_RUNTIME_INBOUND_TOKEN;
+if (!RUNTIME_INBOUND_TOKEN) throw new Error("XIHE_RUNTIME_INBOUND_TOKEN must be set for real E2E");
 const TEST_PASSWORD = generateE2EPassword();
 
 test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => {
@@ -38,7 +40,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
         const before = await request.get(
             `${RUNTIME_URL}/internal/v1/runtime/workspaces/${wsId}/status`,
             {
-                headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                headers: { "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN },
             },
         );
         expect(before.status()).toBe(404);
@@ -49,7 +51,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
         const writeRes = await request.post(
             `${RUNTIME_URL}/internal/v1/runtime/workspaces/${wsId}/files/write/${encodeURIComponent(filePath)}`,
             {
-                headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                headers: { "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN },
                 data: Buffer.from(fileContent, "utf8"),
             },
         );
@@ -60,7 +62,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             {
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${SERVICE_TOKEN}`,
+                    "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                 },
                 data: { path: filePath },
             },
@@ -85,7 +87,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             {
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${SERVICE_TOKEN}`,
+                    "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                 },
                 data: { path: filePath },
             },
@@ -102,7 +104,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             const createRes = await request.post(`${RUNTIME_URL}/internal/v1/runtime/workspaces`, {
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${SERVICE_TOKEN}`,
+                    "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                 },
                 data: {
                     workspaceId: wsId,
@@ -117,7 +119,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             const statusRes = await request.get(
                 `${RUNTIME_URL}/internal/v1/runtime/workspaces/${wsId}/status`,
                 {
-                    headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                    headers: { "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN },
                 },
             );
             expect(statusRes.status()).toBe(200);
@@ -133,7 +135,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
                 {
                     headers: {
                         "Content-Type": "application/json",
-                        Authorization: `Bearer ${SERVICE_TOKEN}`,
+                        "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                     },
                     data: { workspaceId: wsId },
                 },
@@ -156,7 +158,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             const createRes = await request.post(`${RUNTIME_URL}/internal/v1/runtime/workspaces`, {
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${SERVICE_TOKEN}`,
+                    "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN,
                 },
                 data: {
                     workspaceId: wsId,
@@ -174,7 +176,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             const statusRes = await request.get(
                 `${RUNTIME_URL}/internal/v1/runtime/workspaces/${wsId}/status`,
                 {
-                    headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                    headers: { "X-Runtime-Inbound-Token": RUNTIME_INBOUND_TOKEN },
                 },
             );
             expect(statusRes.status()).toBe(404);

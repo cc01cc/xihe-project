@@ -20,7 +20,8 @@ import { agentName } from "./helpers/agent-name";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const AGENT_URL = `http://127.0.0.1:${process.env.XIHE_AGENT_PORT ?? "12632"}`;
-const SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "";
+// Agent inbound credential (CP→Agent / probe calls), not the retired shared token.
+const AGENT_API_TOKEN = process.env.XIHE_AGENT_API_TOKEN ?? "";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHECKPOINT_CONTINUATION_URL = `${CP_URL}/api/v1/chat/runs`;
 
@@ -228,7 +229,7 @@ async function armAgentPause(
     stage: "before_tool_dispatch" | "after_tool_dispatch",
 ): Promise<void> {
     const response = await request.post(`${AGENT_URL}/internal/v1/agent/checkpoint-resume-probe`, {
-        headers: { Authorization: `Bearer ${SERVICE_TOKEN}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${AGENT_API_TOKEN}`, "Content-Type": "application/json" },
         data: { action: "arm", stage },
     });
     expect(response.status(), "Agent failpoint must be enabled only for this exact Host spec").toBe(
@@ -254,7 +255,7 @@ async function waitForAgentPause(
                 const response = await request.get(
                     `${AGENT_URL}/internal/v1/agent/checkpoint-resume-probe`,
                     {
-                        headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
+                        headers: { Authorization: `Bearer ${AGENT_API_TOKEN}` },
                     },
                 );
                 if (!response.ok()) return "unavailable";
@@ -403,7 +404,7 @@ test("@host PLAN-0510 continuation resumes only an exact safe checkpoint", async
             (process.env.XIHE_E2E_LLM_MODE ?? "unset"),
     );
     expect(Boolean(process.env.XIHE_E2E_RUN_ID)).toBe(true);
-    expect(Boolean(SERVICE_TOKEN)).toBe(true);
+    expect(Boolean(AGENT_API_TOKEN)).toBe(true);
     expect(Boolean(process.env.XIHE_FAKE_MCP_ACCESS_TOKEN)).toBe(true);
     expect(Boolean(process.env.XIHE_E2E_PG_CONTAINER)).toBe(true);
 

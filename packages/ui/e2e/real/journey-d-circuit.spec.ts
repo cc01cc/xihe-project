@@ -17,7 +17,13 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock",
     EVIDENCE_DIR = evidenceDir("journey-d-circuit");
-const SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "";
+/**
+ * CP `/internal/v1/context/**` is a run-lease surface (RunLeaseEndpointPolicy.java:27-28);
+ * `CAP_INTERNAL_SERVICE` is granted only by `AgentRunTokenAuthentication.java:16`. Neither the
+ * retired shared service token nor any surviving directional token can authenticate this
+ * seed, so the lane stays gated until the harness can mint a per-run lease.
+ */
+const CONTEXT_SEED_LEASE_AVAILABLE = false;
 
 // Recovery-band circuit surfaces as a session toast.
 // Seed a fat keep-recent via internal context events, public-compact, and
@@ -31,7 +37,10 @@ test.describe("@host Journey D — compaction circuit (U4)", () => {
             LLM_MODE !== "mock" && LLM_MODE !== "overflow" && LLM_MODE !== "history-marker",
             "circuit host case is chat-only; any fake LLM mode works",
         );
-        test.skip(!SERVICE_TOKEN, "requires XIHE_CP_API_TOKEN (host e2e always provides it)");
+        test.skip(
+            !CONTEXT_SEED_LEASE_AVAILABLE,
+            "CP /internal/v1/context/** needs a per-run lease; the harness cannot mint one yet",
+        );
 
         mkdirSync(EVIDENCE_DIR, { recursive: true });
         const ctx = await registerJourneyUser(request, "journey-circuit");
@@ -49,7 +58,7 @@ test.describe("@host Journey D — compaction circuit (U4)", () => {
         const branchId = await getRootBranchId(request, sessionId, ctx.headers);
 
         const serviceHeaders = {
-            Authorization: `Bearer ${SERVICE_TOKEN}`,
+            // No credential is available for this lease-only surface.
             "Content-Type": "application/json",
         };
         // session.created + fat human turns so post-compact residual stays huge.

@@ -62,8 +62,9 @@ export async function ensureAgentWorkspaceBinding(workspaceId: string): Promise<
             XIHE_ENV: "dev",
             XIHE_AGENT_PORT: String(AGENT_PORT),
             XIHE_CP_URL: `http://127.0.0.1:${CP_PORT}`,
-            XIHE_CP_API_TOKEN: process.env.XIHE_CP_API_TOKEN ?? "",
-            XIHE_AGENT_API_TOKEN: process.env.XIHE_CP_API_TOKEN ?? "",
+            // The Agent reads exactly one inbound credential (service_token.py:25);
+            // the retired shared service token was never read here.
+            XIHE_AGENT_API_TOKEN: process.env.XIHE_AGENT_API_TOKEN ?? "",
             XIHE_E2E_RUN_ID: process.env.XIHE_E2E_RUN_ID ?? "",
             XIHE_LOG_DIR: path.join(HOST_ROOT, "logs"),
             XIHE_LOAD_DOTENV: "0",

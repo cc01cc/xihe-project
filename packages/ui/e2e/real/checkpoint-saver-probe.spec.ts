@@ -12,7 +12,8 @@ import { agentName } from "./helpers/agent-name";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const AGENT_URL = `http://127.0.0.1:${process.env.XIHE_AGENT_PORT ?? "12632"}`,
-    SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "",
+    // Agent inbound credential, not the retired shared token.
+    AGENT_API_TOKEN = process.env.XIHE_AGENT_API_TOKEN ?? "",
     CREDENTIAL_CANARY_BYTES_HEX = Buffer.from(
         "checkpoint-probe-credential-canary",
         "utf8",
@@ -129,7 +130,7 @@ async function restartServiceAndRecover(
 
     const recovered = await request.post(`${AGENT_URL}/internal/v1/agent/checkpoint-probe`, {
         headers: {
-            Authorization: `Bearer ${SERVICE_TOKEN}`,
+            Authorization: `Bearer ${AGENT_API_TOKEN}`,
             "Content-Type": "application/json",
         },
         data: { ...requestBody, operation: "recover" },
@@ -224,7 +225,7 @@ test("@host PLAN-0510 T0.5 — Agent BaseCheckpointSaver persists through CP", a
         ];
     expect(Boolean(runId), "must run inside the isolated host harness").toBe(true);
     expect(pgFixture.every(Boolean), "isolated PostgreSQL metadata must be present").toBe(true);
-    expect(Boolean(SERVICE_TOKEN), "internal service token must be present").toBe(true);
+    expect(Boolean(AGENT_API_TOKEN), "Agent inbound token must be present").toBe(true);
     expect(
         Object.keys(process.env).some((key) =>
             /(?:^|_)(?:PGPASSWORD|POSTGRES(?:QL)?_PASSWORD|DATABASE_URL|DATABASE_PASSWORD|DATASOURCE(?:_[A-Z0-9]+)*|JDBC_URL|DB_(?:URL|PASSWORD|USERNAME))(?:_|$)/i.test(
@@ -259,7 +260,7 @@ test("@host PLAN-0510 T0.5 — Agent BaseCheckpointSaver persists through CP", a
     // It returns IDs/counts only; message and tool payloads stay out of evidence.
     const probe = await request.post(`${AGENT_URL}/internal/v1/agent/checkpoint-probe`, {
         headers: {
-            Authorization: `Bearer ${SERVICE_TOKEN}`,
+            Authorization: `Bearer ${AGENT_API_TOKEN}`,
             "Content-Type": "application/json",
         },
         data: {

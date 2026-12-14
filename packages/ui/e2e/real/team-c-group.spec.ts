@@ -35,7 +35,7 @@ import {
     PROFILE,
     PG_CONTAINER,
     PG_DATABASE,
-    SERVICE_TOKEN,
+    RUN_LEASE_CREDENTIAL_AVAILABLE,
     SPAWN_AGENT_LANE,
     BUDGET,
     scrub,
@@ -64,7 +64,10 @@ test.describe("task-12 C group — real-stack kill/restart criteria @host", () =
     test.skip(!ENABLED, "set XIHE_E2E_TEAM_C=1 and boot an owned e2e-host stack (see file header)");
     test.skip(!RUN_ID, "requires the isolated host stack (XIHE_E2E_RUN_ID)");
     test.skip(PROFILE !== "host", "C group is a @host lane");
-    test.skip(!SERVICE_TOKEN, "requires XIHE_CP_API_TOKEN from the runner");
+    test.skip(
+        !RUN_LEASE_CREDENTIAL_AVAILABLE,
+        "CP /internal/v1/chat/runs/** needs a per-run lease (RunLeaseEndpointPolicy.java:29-30); the harness cannot mint one yet",
+    );
     test.skip(!PG_CONTAINER || !PG_DATABASE, "requires XIHE_E2E_PG_CONTAINER/DATABASE");
 
     test("C1 ask_user waiting run lands checkpoints without latching", async ({ request }) => {

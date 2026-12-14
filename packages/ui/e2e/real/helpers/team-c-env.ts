@@ -48,7 +48,13 @@ export const CP_PORT = Number(process.env.XIHE_CP_PORT || "12631");
 export const PG_CONTAINER = process.env.XIHE_E2E_PG_CONTAINER ?? "";
 export const PG_DATABASE = process.env.XIHE_E2E_PG_DATABASE ?? "";
 export const PG_USER = process.env.XIHE_E2E_PG_USER ?? "xihe";
-export const SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "";
+/**
+ * CP `/internal/v1/chat/runs/**` 是 run-lease 面：`RunLeaseEndpointPolicy.java:29-30` 把它
+ * 归给 `RunLeaseOperations.CHAT_RUN`，而 `CAP_INTERNAL_SERVICE` 只由
+ * `AgentRunTokenAuthentication.java:16` 授予。因此在 harness 能签发 per-run lease 之前，
+ * 本组门保持关闭（已退役的共享 token 与任何方向性服务 token 都无法替代 lease）。
+ */
+export const RUN_LEASE_CREDENTIAL_AVAILABLE = false;
 /**
  * 环境缺失是唯一保留 `test.skip` 的一类（并在文件头一次性声明）：
  * C4 需要 write_file fake-LLM lane、B5 需要 spawn_agent lane。
@@ -189,7 +195,9 @@ export async function readWaitingMouth(
     const response = await request.get(
         `${CP_URL}/internal/v1/chat/runs/${encodeURIComponent(runId)}/${mouth}/waiting`,
         {
-            headers: { Authorization: `Bearer ${SERVICE_TOKEN}`, Accept: "application/json" },
+            // No credential exists for this lease-only surface (see
+            // RUN_LEASE_CREDENTIAL_AVAILABLE); the caller is gated on it.
+            headers: { Accept: "application/json" },
             timeout: LONG_TIMEOUT_MS,
         },
     );

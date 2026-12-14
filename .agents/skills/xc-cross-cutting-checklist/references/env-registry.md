@@ -4,7 +4,7 @@
 
 新增/修改 `packages/*/src/**/resources/*.properties` 里的 `${XIHE_*}` 变量，必须在此登记。
 
-内建白名单（基础设施变量，免登记）：`XIHE_CP_PORT` `XIHE_PG_PORT` `XIHE_LOG_LEVEL` `XIHE_LOG_LEVEL_CP` `XIHE_LOG_DIR` `XIHE_CP_API_TOKEN` `XIHE_ENV`。
+内建白名单（基础设施变量，免登记）：`XIHE_CP_PORT` `XIHE_PG_PORT` `XIHE_LOG_LEVEL` `XIHE_LOG_LEVEL_CP` `XIHE_LOG_DIR` `XIHE_ENV`。
 
 ### datasource
 - `XIHE_CP_DATASOURCE_URL` | JDBC URL，可嵌套 `${XIHE_PG_PORT}` | `jdbc:postgresql://localhost:12634/xihe`
@@ -39,10 +39,9 @@
 - `XIHE_AGENT_URL` | agent chat 完整端点 | `http://localhost:${XIHE_AGENT_PORT}/internal/v1/agent/chat`
 - `XIHE_AGENT_PORT` | agent 端口 | `12632`
 - `XIHE_AGENT_BASE_URL` | agent 基地址 | `http://localhost:${XIHE_AGENT_PORT}`
-- `XIHE_AGENT_API_TOKEN` | agent 间认证（默认回落 XIHE_CP_API_TOKEN） | `dev-token-not-secure`
+- `XIHE_AGENT_API_TOKEN` | CP↔Agent 内部 API 的方向性凭据；Agent 侧只认这一个键，缺失/空白即抛 `ServiceTokenMissingError`，**不回落**任何其它服务 token（旧共享 token 已退役，不再被任何模块读取） | 不设默认值，由栈生成 `secrets.env`；`dev-token-not-secure` 这类公开占位值会被拒
 
 ### attachments
-- `XIHE_ATTACHMENTS_BASE_PATH` | 附件落盘根 | `/data/xihe/attachments`
 - `XIHE_ATTACHMENTS_ALLOWED_EXTENSIONS` | 允许扩展名（逗号分隔） | 常见办公/图片清单
 - `XIHE_ATTACHMENTS_ORPHAN_RETENTION_HOURS` / `XIHE_ATTACHMENTS_ORPHAN_CLEANUP_INTERVAL_MS` | 孤儿附件保留时长/清理间隔 | `24` / `3600000`
 
@@ -64,7 +63,6 @@
 - `XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT` | 仅**重建路径**（stale/missing/dirty ⇒ 本次会 clean compile）的等待覆盖（秒；task-180） | 不设 ⇒ 重建默认 240
 
 ### misc
-- `XIHE_CP_LLM_PROFILE_LEGACY_FALLBACK` | PLAN-0552 legacy 连接回退逃生门 | `false`
 - `XIHE_CHANNEL_ENABLED` / `XIHE_CHANNEL_HEARTBEAT_TIMEOUT_SECONDS` | PLAN-245 WS channel 开关/心跳超时 | `false` / `90`
 - `XIHE_CP_PLUGIN_ENABLED` | PLAN-0691 插件面开关（false ⇒ 路由 404 fail-closed） | `false`
 - `XIHE_UI_STATIC_ROOT` | PLAN-0632 SPA 同源目录（空=CP 仅 API） | 空

@@ -13,11 +13,11 @@ export const STACK_SECRET_KEYS = Object.freeze([
   STACK_OPERATOR_TOKEN_KEY,
 ]);
 
-export const LEGACY_STACK_SERVICE_TOKEN_KEY = 'XIHE_CP_API_TOKEN';
-
+// Every stack secret the launcher must scrub from the env it hands to child
+// processes. The retired shared `XIHE_CP_API_TOKEN` is deliberately not part of
+// this set: no module reads it any more (see DEV-024 §1).
 export const ALL_STACK_SERVICE_TOKEN_KEYS = Object.freeze([
   ...STACK_SECRET_KEYS,
-  LEGACY_STACK_SERVICE_TOKEN_KEY,
 ]);
 
 export function isRestrictedServiceEnvKey(key) {
