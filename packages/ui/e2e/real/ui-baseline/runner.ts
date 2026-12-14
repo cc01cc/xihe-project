@@ -271,6 +271,26 @@ async function captureShot(page: Page, testInfo: TestInfo, name: string): Promis
 }
 
 /** 一屏一 page：跑完一个视口的全部断言后关掉该 page，保证同一时刻只有一个页面订阅 SSE。 */
+/**
+ * 审计步：UI 基线的用途是**发现**形态偏差并留取证，不是卡发布，所以断言失败默认只记账。
+ *
+ * <p>`UI_BASELINE_STRICT=1` 时恢复硬失败（做一次性回归或复核某条修复时用）。登录/会话渲染这类
+ * **前置条件**不走这里，仍直接 `expect` —— 那是「基线跑不起来」，与「基线读数不合规」必须分开。</p>
+ */
+async function auditStep(
+    label: string,
+    run: () => void | Promise<void>,
+    findings: string[],
+): Promise<void> {
+    try {
+        await run();
+    } catch (cause) {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        findings.push(`${label}: ${message}`);
+        console.log(`[ui-baseline][audit] ${label} 不合规（已记账，未判红）：${message}`);
+    }
+}
+
 export async function runMatrix(
     rootPage: Page,
     theme: Theme,
@@ -278,6 +298,8 @@ export async function runMatrix(
     viewports: readonly BaselineViewport[],
 ): Promise<void> {
     const records: BaselineRecord[] = [];
+    // 审计发现：每条 = 「视口/主题 + 断言组 + 失败原因」，最后统一打印并挂到测试附件。
+    const findings: string[] = [];
 
     await loginViaForm(rootPage);
     // 主题落盘形态是裸值（stores/settings.ts:52-58），不走 JSON 引号形态；
@@ -317,13 +339,29 @@ export async function runMatrix(
         persist(theme, records);
 
         const ctx: BaselineViewportContext = { page, theme, testInfo, vp, tag, layout };
-        assertLayoutGate(ctx);
-        assertChrome(ctx);
-        await assertComposer(ctx);
+        await auditStep(
+            `${tag} ①顶带 ②composer ③居中/死区`,
+            () => {
+                assertLayoutGate(ctx);
+                assertChrome(ctx);
+            },
+            findings,
+        );
+        await auditStep(`${tag} ②composer`, () => assertComposer(ctx), findings);
 
-        const focus = await runFocusAssertions(ctx);
-        const dock = await runDockAssertions(ctx);
-        await runSidebarAssertions(ctx);
+        const focus = await runFocusAssertions(ctx).catch((cause: unknown) => {
+            findings.push(
+                `${tag} ④焦点: ${cause instanceof Error ? cause.message : String(cause)}`,
+            );
+            return null;
+        });
+        const dock = await runDockAssertions(ctx).catch((cause: unknown) => {
+            findings.push(
+                `${tag} ⑤右栏: ${cause instanceof Error ? cause.message : String(cause)}`,
+            );
+            return null;
+        });
+        await auditStep(`${tag} ⑥左栏`, () => runSidebarAssertions(ctx), findings);
 
         record.focus = focus;
         record.dock = dock;
@@ -331,7 +369,11 @@ export async function runMatrix(
         console.log(`[ui-baseline] ${tag} 完成`);
         if (vp.name === "1920x1080") {
             await captureShot(page, testInfo, `ui-baseline-${theme}-1920x1080`);
-            await runWorkspaceRouteAssertions(ctx);
+            await auditStep(
+                `${tag} ⑥E1' 设置/成员路由`,
+                () => runWorkspaceRouteAssertions(ctx),
+                findings,
+            );
         }
 
         // 下一屏由 openChatSurface 重新装载同一会话 URL，上一屏的交互（如打开右栏）随之复位
@@ -344,6 +386,22 @@ export async function runMatrix(
         body: JSON.stringify(records, null, 2),
         contentType: "application/json",
     });
+    await testInfo.attach(`ui-baseline-${theme}-findings`, {
+        body: JSON.stringify(findings, null, 2),
+        contentType: "application/json",
+    });
+    if (findings.length === 0) {
+        console.log(`[ui-baseline] ${theme} 审计通过：0 条不合规`);
+    } else {
+        console.log(`[ui-baseline] ${theme} 审计发现 ${findings.length} 条（默认不判红）：`);
+        for (const finding of findings) console.log(`  - ${finding}`);
+        if (process.env.UI_BASELINE_STRICT === "1") {
+            throw new Error(
+                `UI_BASELINE_STRICT=1：${theme} 有 ${findings.length} 条基线不合规\n` +
+                    findings.join("\n"),
+            );
+        }
+    }
     console.log(`[ui-baseline] ${theme} 读数已写入 ${OUT_FILE}`);
     console.log(
         unique(

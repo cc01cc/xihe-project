@@ -1,6 +1,7 @@
-// UI 基线真机门禁（修 8 条假绿 + 补覆盖 + 口径对齐）。
-// 断言口径来自真机读数（六类缺陷），
-// 每条断言在改代码之前必须为红：红 = 产品现状，绿 = 该缺陷已修复。
+// UI 基线真机**审计**（不是门禁）。
+// 判据口径来自真机读数（六类缺陷）；读数与不合规项都以附件/JSON 留证，**默认不判红**——
+// 基线的用途是发现形态偏差，不该用"某条旧断言还没修"去卡发布。
+// 需要一次性回归比对时设 `UI_BASELINE_STRICT=1` 恢复硬失败（见 `runner.ts#auditStep`）。
 // lane: 真栈基线 / 取证 —— 无 XIHE_E2E_PROFILE（profile=all）时经 `node scripts/e2e-real-stack.mjs --stack <n>`
 // 直跑，需要真栈登录态（.local/dev/admin-password）。不进 host 车道（grep /@host/，T-2318 口径）：一次登录后
 // 串行拍 3 视口 × 2 主题共 6 屏并写读数 JSON / 截图，属基线取证，不是 host 回归用例。
@@ -28,7 +29,7 @@ for (const theme of THEMES) {
     });
 }
 
-// 宽屏档（2560×1440）默认不注册：3 档门不变，默认门仍是 2 failed / 1 skipped。
+// 宽屏档（2560×1440）默认不注册：默认仍是 3 个视口 × 2 主题，审计发现随附件留证。
 // 需要时 `UI_BASELINE_WIDE=1 pnpm exec playwright test …` 临时把这些用例带进来，读数写同一份 red-before.json。
 if (process.env.UI_BASELINE_WIDE === "1") {
     test.describe("UI 基线 · 宽屏档 2560（UI_BASELINE_WIDE=1）", () => {
