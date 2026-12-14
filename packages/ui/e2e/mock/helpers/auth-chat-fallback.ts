@@ -260,7 +260,10 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
         const sessionMatch = url.match(/\/api\/v1\/sessions\/([^/?]+)/);
         if (sessionMatch && route.request().method() === "GET") {
             if (url.includes("/messages")) {
-                await fulfilJson(route, []);
+                // 契约是**分页信封**（`useChatMessages.ts:342-347` 读 `messages` / `truncated` / `nextCursor`）。
+                // 回裸数组 `[]` 会让历史加载抛 `reading 'map'`，再以 console error 落进 page-failures 门；
+                // 凡「进会话页」的 spec 都会吃到，所以兜底必须给合法形状（空页 = 没有更旧一页）。
+                await fulfilJson(route, { messages: [], limit: 50, truncated: false });
                 return;
             }
             await fulfilJson(route, {

@@ -153,7 +153,9 @@ export async function installShellAgentStubs(page: Page): Promise<void> {
     });
 
     // 技能定义列表：`{ items: [] }`（api.ts:3991 读 `items`）。实例层「没有技能定义」是合法空集。
-    await page.route("**/api/v1/skills", async (route) => {
+    // 技能清单会带 query 来（`?definitionScope=workspace&workspaceId=…`），而 Playwright 的
+    // glob 是整 URL 匹配、`**` 后没有尾随通配就只认裸路径 ⇒ 用正则把 query 一并认掉。
+    await page.route(/\/api\/v1\/skills(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await fulfilJson(route, { items: [] });
     });

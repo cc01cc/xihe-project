@@ -6,6 +6,12 @@ import type { ApprovalRequest } from "../../../../../types";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 
 const props = defineProps<{
+    /**
+     * 折叠区（高级选项）的展开态由父层持有：`cancelSaveConfirmation` 回到操作区时，
+     * 这一段是 v-if/v-else 重挂的新实例，原生 `<details>` 的 open 会丢；只有父层能把它恢复，
+     * 而「保存为规则」按钮就藏在折叠区里（`focus()` 对不可见元素是静默 no-op）。
+     */
+    advancedOpen: boolean;
     approval: ApprovalRequest;
     draft: string;
     busy: boolean;
@@ -23,6 +29,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    "update:advanced-open": [value: boolean];
     "update:draft": [value: string];
     "submit-allow": [decision: "once" | "session"];
     "open-save": [];
@@ -101,7 +108,12 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
         </button>
     </div>
 
-    <details data-testid="approval-advanced-options" class="mt-4 rounded-lg border bg-muted/20 p-3">
+    <details
+        data-testid="approval-advanced-options"
+        class="mt-4 rounded-lg border bg-muted/20 p-3"
+        :open="advancedOpen"
+        @toggle="emit('update:advanced-open', ($event.currentTarget as HTMLDetailsElement).open)"
+    >
         <summary class="cursor-pointer text-sm font-medium">
             {{ t("chat.approvalAdvancedOptions") }}
         </summary>

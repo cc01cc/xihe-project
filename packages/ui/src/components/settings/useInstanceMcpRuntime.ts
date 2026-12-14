@@ -3,6 +3,7 @@ import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 
 import { request } from "../../composables/api";
+import { normalizeNodeDownloadProxy } from "../../composables/api/nodeDownloadProxy";
 import { logger } from "../../lib/logger";
 import { presentCauseError } from "../../lib/errorMessages";
 import type { InstanceCredential } from "../../services/instanceResources";
@@ -46,6 +47,13 @@ export interface NodeDownloadProxyView {
     configError: string | null;
 }
 
+/**
+ * 取一次下载代理视图并规范化：本文件三个入口（GET /proxy、PUT /proxy/entry、PUT /proxy）
+ * 都按「字段必有」往下用，规范化集中在这一处，避免每个调用点各写一遍兜底（task-2322）。
+ */
+async function requestNodeProxy(input: string, init?: RequestInit): Promise<NodeDownloadProxyView> {
+    return normalizeNodeDownloadProxy(await request<unknown>(input, init));
+}
 export interface NodeDownloadProxyTestResult {
     source: string;
     proxyKey: string | null;
@@ -217,7 +225,9 @@ export function useInstanceMcpRuntime(deps: {
         if (!deps.canManage.value) return;
         nodeProxyCause.value = null;
         try {
-            nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy`);
+            // 先规范化再往下用：视图与下面的 entry 装配都按「字段必有」写，直接吃原始载荷会在
+            // 字段缺失时于渲染期抛 `Cannot read properties of undefined`（task-2322）。
+            nodeProxy.value = await requestNodeProxy(`${NODE_RUNTIME_PATH}/proxy`);
             nodeProxyMode.value = modeFromSelection(
                 nodeProxy.value.instanceDefaultSelection ?? nodeProxy.value.selection,
             );
@@ -301,21 +311,18 @@ export function useInstanceMcpRuntime(deps: {
                 .split(/[,\s]+/)
                 .map((value) => value.trim())
                 .filter(Boolean);
-            nodeProxy.value = await request<NodeDownloadProxyView>(
-                `${NODE_RUNTIME_PATH}/proxy/entry`,
-                {
-                    method: "PUT",
-                    body: JSON.stringify({
-                        proxyKey: nodeProxyEntry.value.proxyKey.trim(),
-                        label: nodeProxyEntry.value.proxyKey.trim(),
-                        protocol: "http",
-                        host: endpoint.host,
-                        port: endpoint.port,
-                        credentialId: nodeProxyEntry.value.credentialId || null,
-                        noProxy,
-                    }),
-                },
-            );
+            nodeProxy.value = await requestNodeProxy(`${NODE_RUNTIME_PATH}/proxy/entry`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    proxyKey: nodeProxyEntry.value.proxyKey.trim(),
+                    label: nodeProxyEntry.value.proxyKey.trim(),
+                    protocol: "http",
+                    host: endpoint.host,
+                    port: endpoint.port,
+                    credentialId: nodeProxyEntry.value.credentialId || null,
+                    noProxy,
+                }),
+            });
             nodeProxyMode.value = "custom";
             const selection = nodeProxy.value?.instanceDefaultSelection;
             if (typeof selection === "string" && selection.startsWith("proxy:")) {
@@ -351,7 +358,7 @@ export function useInstanceMcpRuntime(deps: {
         nodeProxySubmitting.value = true;
         nodeProxyCause.value = null;
         try {
-            nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy`, {
+            nodeProxy.value = await requestNodeProxy(`${NODE_RUNTIME_PATH}/proxy`, {
                 method: "PUT",
                 body: JSON.stringify({
                     defaultSelection: mode,

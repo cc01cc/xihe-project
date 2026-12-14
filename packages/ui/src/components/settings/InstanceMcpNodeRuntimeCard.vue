@@ -502,7 +502,7 @@ const nodeProxyModeChanged = computed(
                     </dt>
                     <dd class="break-all font-mono">
                         {{
-                            nodeProxy.noProxy.length
+                            nodeProxy.noProxy?.length
                                 ? nodeProxy.noProxy.join(" · ")
                                 : t("settings.downloadProxy.noProxyNone")
                         }}

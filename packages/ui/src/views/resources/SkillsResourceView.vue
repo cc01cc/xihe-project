@@ -519,9 +519,12 @@ watch(scopeFilter, () => {
             </li>
         </ul>
 
+        <!-- 面板级「上次导入结果」摘要。对话框内的结果 Alert 用 `skills-import-result`
+             （`SkillsImportDialog.vue`）：两个面可能同时在 DOM，同一个 testid 命中两处会让
+             消费方在 strict mode 下直接撞红，所以这里用 -summary 后缀区分。 -->
         <section
             v-if="lastImport"
-            data-testid="skills-import-result"
+            data-testid="skills-import-summary"
             class="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs"
         >
             <p class="text-sm font-medium">{{ t("resources.skills.importResultTitle") }}</p>

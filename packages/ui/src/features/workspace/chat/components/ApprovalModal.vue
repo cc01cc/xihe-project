@@ -61,6 +61,8 @@ const authStore = getActivePinia() ? useAuthStore() : null;
 const canWriteWorkspace = computed(() => authStore?.canWriteWorkspace ?? true);
 
 const saveConfirming = ref(false),
+    /** 高级选项（`approval-advanced-options`）的展开态；见 `cancelSaveConfirmation`。 */
+    advancedOpen = ref(false),
     savedLayer = ref<"workspace" | "user">("workspace"),
     resource = ref("");
 const wildcardConfirmed = ref(false),
@@ -187,6 +189,8 @@ const canSubmitReject = computed(() => canSubmit.value && !feedbackTooLong.value
 function resetForm() {
     classifyGeneration += 1;
     saveConfirming.value = false;
+    // 新审批/换 requestId 一律回到默认折叠态（单测「默认折叠」那条锁）。
+    advancedOpen.value = false;
     savedLayer.value = "workspace";
     resource.value = "";
     wildcardConfirmed.value = false;
@@ -276,6 +280,10 @@ function openSaveConfirmation() {
 function cancelSaveConfirmation() {
     saveConfirming.value = false;
     saveValidationError.value = null;
+    // 取消回到操作区：`ApprovalDecisionActions` 是重挂的新实例，折叠区展开态只有父层能恢复。
+    // 不恢复的话「保存为规则」落在收起的 `<details>` 里，`focus()` 对不可见元素静默无效 ⇒
+    // 焦点掉到弹层容器（键盘/读屏用户等于回到页面开头）。
+    advancedOpen.value = true;
     void nextTick(() => decisionActions.value?.saveButton?.focus());
 }
 
@@ -454,6 +462,8 @@ onBeforeUnmount(() => {
                 <template v-if="!saveConfirming && !classifyConfirming">
                     <ApprovalDecisionActions
                         ref="decisionActions"
+                        :advanced-open="advancedOpen"
+                        @update:advanced-open="advancedOpen = $event"
                         v-model:draft="feedback"
                         :approval="approval"
                         :busy="busy"

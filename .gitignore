@@ -89,6 +89,10 @@ packages/ui/Temp/
 playwright-report/
 test-results/
 screenshots/
+# 每车道隔离的 artifact 目录（`XIHE_MOCK_OUTPUT_DIR` / `--output`，并发跑 mock 车道时用；见 e2e/README.md）
+packages/ui/e2e/.mock-output-*/
+packages/ui/e2e/.*-lane-artifacts/
+packages/.*-lane-artifacts/
 # Generated visual snapshots without repository consumers
 **/*-snapshots/*.png
 

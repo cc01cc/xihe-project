@@ -229,6 +229,14 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
     await page.route("**/api/v1/sessions/**", async (route) => {
         const url = new URL(route.request().url()),
             parts = url.pathname.split("/").filter(Boolean);
+        // 会话授权投影（`GET /sessions/{id}/grant`）也有专用桩（`auth-grant-audit.ts`，注册更早）：
+        // 这里必须 fallback 交回去。不交的话本兜底会把这个 URL 的最后一段当成 sessionId（"grant"），
+        // 于是一挂「会话设置」面板就按 404 `SESSION_NOT_FOUND` 掉；凡是「先 setupMockAuth、再
+        // setupMockSessions」的顺序都会踩到（后注册者优先 ⇒ 本兜底盖住了授权桩）。
+        if (parts.at(-1) === "grant") {
+            await route.fallback();
+            return;
+        }
         // bind-defaults 有专用桩（注册在本路由之前）：fallback 交给它，避免被这里的
         // 通用分支吃掉（Playwright 后注册优先，fallback 会回退到更早的 handler）。
         if (parts.at(-1) === "bind-defaults") {
