@@ -4,6 +4,7 @@ import { createPinia } from "pinia";
 import { defineComponent } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type * as apiModule from "../../../composables/api";
+import { messagePage } from "../../../test-utils/messagePage";
 import { i18n } from "../../../i18n";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import SessionContextPanel from "../components/SessionContextPanel.vue";
@@ -51,11 +52,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
         ...actual,
         api: {
             ...actual.api,
-            getMessages: vi.fn<typeof actual.api.getMessages>().mockResolvedValue({
-                items: [],
-                hasMore: false,
-                branchId: null,
-            } as never),
+            getMessages: vi.fn<typeof actual.api.getMessages>().mockResolvedValue(messagePage([])),
             getPendingApprovals: vi
                 .fn<typeof actual.api.getPendingApprovals>()
                 .mockResolvedValue([] as never),

@@ -12,6 +12,7 @@ import MessageList from "../components/MessageList.vue";
 import { i18n } from "../../../../i18n";
 import { api, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { useAgentStore } from "../../../../stores/agent";
 import { useChatStore } from "../stores/chat.ts";
 import type { ApprovalRequest } from "../../../../types";
@@ -185,7 +186,7 @@ beforeEach(() => {
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset();
-    vi.mocked(api.getMessages).mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches).mockReset();
     vi.mocked(api.getSessionBranches).mockResolvedValue({
         sessionId: SESSION_ID,
@@ -300,18 +301,20 @@ describe("ChatPanel branch actions", () => {
             parentBranchId: ROOT_BRANCH_ID,
             forkPointMessageId: anchorMessageId,
         });
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: anchorMessageId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "terminal anchor",
-                createdAt: "2026-09-29T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "succeeded",
-                attachments: [],
-            },
-        ]);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: anchorMessageId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "terminal anchor",
+                    createdAt: "2026-09-29T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "succeeded",
+                    attachments: [],
+                },
+            ]),
+        );
         useChatStore().addMessage(SESSION_ID, {
             id: anchorMessageId,
             sessionId: SESSION_ID,
@@ -338,18 +341,20 @@ describe("ChatPanel branch actions", () => {
 
     it("replaces optimistic streaming IDs with canonical persisted message IDs on terminal", async () => {
         const canonicalId = "77777777-7777-4777-8777-777777777777";
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: canonicalId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "persisted answer",
-                createdAt: "2026-09-29T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "succeeded",
-                attachments: [],
-            },
-        ]);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: canonicalId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "persisted answer",
+                    createdAt: "2026-09-29T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "succeeded",
+                    attachments: [],
+                },
+            ]),
+        );
         const wrapper = mountPanel();
         await flushPromises();
         const store = useChatStore();
@@ -383,21 +388,23 @@ describe("ChatPanel branch actions", () => {
 
     it("keeps the terminal error detail through a history refresh", async () => {
         const canonicalId = "88888888-8888-4888-8888-888888888888";
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: canonicalId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "partial answer",
-                createdAt: "2026-10-12T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "failed",
-                terminalOutcome: "error",
-                errorCode: "RUN_BUDGET_EXHAUSTED",
-                errorDetail: "budgetDimension=tokens",
-                attachments: [],
-            },
-        ]);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: canonicalId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "partial answer",
+                    createdAt: "2026-10-12T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "failed",
+                    terminalOutcome: "error",
+                    errorCode: "RUN_BUDGET_EXHAUSTED",
+                    errorDetail: "budgetDimension=tokens",
+                    attachments: [],
+                },
+            ]),
+        );
         const wrapper = mountPanel();
         await flushPromises();
 
@@ -412,29 +419,31 @@ describe("ChatPanel branch actions", () => {
     // 快照截断态随历史 DTO 映射进 Message（渲染侧据此显示已保留/总数）。
     it("carries the persisted toolCalls truncation state through a history refresh", async () => {
         const canonicalId = "aaaaaaaa-1111-4111-8111-111111111111";
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: canonicalId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "",
-                createdAt: "2026-11-10T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "succeeded",
-                attachments: [],
-                toolCalls: [
-                    {
-                        id: "tc-persisted-1",
-                        name: "read_file",
-                        arguments: "{}",
-                        status: "completed",
-                        startedAt: "2026-11-28T00:00:00Z",
-                    },
-                ],
-                toolCallsTruncated: true,
-                toolCallsTotal: 250,
-            },
-        ]);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: canonicalId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "",
+                    createdAt: "2026-11-10T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "succeeded",
+                    attachments: [],
+                    toolCalls: [
+                        {
+                            id: "tc-persisted-1",
+                            name: "read_file",
+                            arguments: "{}",
+                            status: "completed",
+                            startedAt: "2026-11-28T00:00:00Z",
+                        },
+                    ],
+                    toolCallsTruncated: true,
+                    toolCallsTotal: 250,
+                },
+            ]),
+        );
         const wrapper = mountPanel();
         await flushPromises();
 
@@ -456,29 +465,31 @@ describe("ChatPanel branch actions", () => {
     it("replays persisted reasoning after a history refresh", async () => {
         const reasoningId = "99999999-9999-4999-8999-999999999999";
         const legacyId = "99999999-9999-4999-8999-888888888888";
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: reasoningId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "persisted answer",
-                reasoning: "思考过程第一行\n思考过程第二行",
-                createdAt: "2026-11-10T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "succeeded",
-                attachments: [],
-            },
-            {
-                id: legacyId,
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "pre-V150 answer",
-                createdAt: "2026-11-01T00:00:00Z",
-                runId: RUN_ID,
-                runStatus: "succeeded",
-                attachments: [],
-            },
-        ]);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: reasoningId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "persisted answer",
+                    reasoning: "思考过程第一行\n思考过程第二行",
+                    createdAt: "2026-11-10T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "succeeded",
+                    attachments: [],
+                },
+                {
+                    id: legacyId,
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "pre-V150 answer",
+                    createdAt: "2026-11-01T00:00:00Z",
+                    runId: RUN_ID,
+                    runStatus: "succeeded",
+                    attachments: [],
+                },
+            ]),
+        );
         const wrapper = mountPanel();
         await flushPromises();
 

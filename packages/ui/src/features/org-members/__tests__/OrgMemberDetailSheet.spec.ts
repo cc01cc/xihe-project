@@ -218,7 +218,6 @@ const PRINCIPAL = {
     disabled: false,
     defaultModelProvider: "openai",
     defaultModelName: "gpt-test",
-    allowedModels: null,
     hooks: null,
     contextPolicy: null,
     delegationPolicy: null,

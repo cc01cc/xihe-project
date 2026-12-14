@@ -8,6 +8,7 @@ import InputArea from "../components/InputArea.vue";
 import { i18n } from "../../../../i18n";
 import { api, ApiError, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { toast } from "vue-sonner";
 import { useSessionStore } from "../../../../stores/session";
 import type { SessionDerivedActiveChild } from "../../../../types";
@@ -121,7 +122,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     setActivePinia(createPinia());
     vi.mocked(api.getPendingApprovals).mockReset().mockResolvedValue([]);
-    vi.mocked(api.getMessages).mockReset().mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockReset().mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches)
         .mockReset()
         .mockResolvedValue({

@@ -24,10 +24,9 @@ export type {
  * 是单一 `/agent-principals` 面（没有 USER/INSTANCE ownership 轴，
  * 也没有第二套列表面）；本模块仍按实例资源页的消费面聚合它，但不另造 `/instance/...` 路由。</p>
  *
- * <p><b>字段口径（诚实标注）</b>：契约**已落地** ——
- * `spec/protocol/http/openapi.yaml` 的 `/api/v1/instance/**` 已包含凭据与 MCP 资源面。
- * 但本文件的 DTO **仍是过渡形状**：归一化函数把已知的几种字段别名收口
- * （`principalId`/`agentId` → `id`、`label`/`name` → 显示名），所以 DTO 的键与契约字段名不是一一对应。</p>
+ * <p><b>字段口径</b>：DTO 的键**逐字**取自契约（`spec/protocol/http/openapi.yaml`）——
+ * 凭据 `CredentialView` 用 `id`/`label`，MCP `InstanceMcpServer` 用 `id`/`name`/`transport`。
+ * 归一化函数不做字段别名收口：载荷里没有契约字段就是缺字段，由 `states` 标出。</p>
  *
  * <p>归一化会把「键缺席 / 空值 / 有值」抹平成默认值，三态由 DTO 的 `states` 承担；
  * 写权限由 CP 在端点级判定，UI 只按 capabilities 决定渲染哪一档。</p>

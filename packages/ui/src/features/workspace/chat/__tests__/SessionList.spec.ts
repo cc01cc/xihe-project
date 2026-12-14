@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { toast as sonnerToast } from "vue-sonner";
 import { i18n } from "../../../../i18n";
 import { ApiError, api } from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { useChatStore } from "../stores/chat.ts";
 import { useSessionStore } from "../../../../stores/session";
 import SessionItem from "../components/SessionItem.vue";
@@ -137,26 +138,28 @@ describe("SessionList current-session fork action", () => {
             global: { plugins: [i18n, router], stubs: { Teleport: true } },
         });
 
-        vi.spyOn(api, "getMessages").mockResolvedValue([
-            {
-                id: ANCHOR_ID,
-                sessionId: SESSION_ID,
-                role: "USER",
-                content: "Visible persisted prompt",
-                createdAt: "2026-09-29T00:00:00Z",
-                runId: "run-anchor",
-                runStatus: "succeeded",
-            },
-            {
-                id: "server-only-message",
-                sessionId: SESSION_ID,
-                role: "ASSISTANT",
-                content: "Not currently visible",
-                createdAt: "2026-09-29T00:00:02Z",
-                runId: "run-server-only",
-                runStatus: "succeeded",
-            },
-        ]);
+        vi.spyOn(api, "getMessages").mockResolvedValue(
+            messagePage([
+                {
+                    id: ANCHOR_ID,
+                    sessionId: SESSION_ID,
+                    role: "USER",
+                    content: "Visible persisted prompt",
+                    createdAt: "2026-09-29T00:00:00Z",
+                    runId: "run-anchor",
+                    runStatus: "succeeded",
+                },
+                {
+                    id: "server-only-message",
+                    sessionId: SESSION_ID,
+                    role: "ASSISTANT",
+                    content: "Not currently visible",
+                    createdAt: "2026-09-29T00:00:02Z",
+                    runId: "run-server-only",
+                    runStatus: "succeeded",
+                },
+            ]),
+        );
         const forkSession = vi
             .spyOn(api, "forkSession")
             .mockRejectedValueOnce(
@@ -194,7 +197,7 @@ describe("SessionList current-session fork action", () => {
         expect(forkErrorText).not.toContain("Retry this request");
         await clickFork();
 
-        expect(api.getMessages).toHaveBeenCalledWith(SESSION_ID, BRANCH_ID);
+        expect(api.getMessages).toHaveBeenCalledWith(SESSION_ID, BRANCH_ID, { limit: 200 });
         expect(forkSession).toHaveBeenCalledTimes(2);
         expect(forkSession).toHaveBeenNthCalledWith(
             1,

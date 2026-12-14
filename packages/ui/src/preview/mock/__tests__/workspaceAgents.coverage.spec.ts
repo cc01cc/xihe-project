@@ -205,18 +205,18 @@ describe("mock 工作区智能体夹具被路由消费（task-449）", () => {
         ).toBe(true);
     });
 
-    it("角色绑定信封 {bindings} + /presets 裸数组；种子绑定解绑 ⇒ 409（CP 兜底语义）", async () => {
+    it("角色绑定信封 {items} + /presets 裸数组；种子绑定解绑 ⇒ 409（CP 兜底语义）", async () => {
         const pid = MOCK_AGENT_PRINCIPAL_IDS.explicit;
         const url = `/agent-principals/${pid}/presets?workspaceId=${WS}&locale=zh-CN`;
         const answer = await call(handler, url);
         expect(answer.status).toBe(200);
-        expect((answer.body as { bindings: unknown[] }).bindings).toEqual(agentRoleBindingsOf(pid));
+        expect((answer.body as { items: unknown[] }).items).toEqual(agentRoleBindingsOf(pid));
         const catalog = await call(handler, "/presets");
         expect(catalog.status).toBe(200);
         expect(Array.isArray(catalog.body)).toBe(true);
         const system = (
-            answer.body as { bindings: Array<{ bindingId: string; isSystem: boolean }> }
-        ).bindings.find((row) => row.isSystem)!;
+            answer.body as { items: Array<{ bindingId: string; isSystem: boolean }> }
+        ).items.find((row) => row.isSystem)!;
         const denied = await call(
             handler,
             `/agent-principals/${pid}/presets/${system.bindingId}`,

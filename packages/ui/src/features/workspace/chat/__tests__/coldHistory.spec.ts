@@ -226,7 +226,7 @@ describe("direct-route history cold load", () => {
         );
         vi.mocked(api.getMessages).mockResolvedValue({
             messages: [rawUser("u-1", "first prompt"), rawUser("u-2", "second prompt")],
-            nextCursor: null,
+            limit: 50,
             truncated: false,
         });
 
@@ -291,7 +291,7 @@ describe("direct-route history cold load", () => {
                 rawUser("failed-user", "failed prompt", RUN_FAILED, "failed"),
                 rawAssistant("failed-assistant", "failure detail", RUN_FAILED, "failed"),
             ],
-            nextCursor: null,
+            limit: 50,
             truncated: false,
         });
         vi.mocked(api.listSessionRuns).mockResolvedValue({

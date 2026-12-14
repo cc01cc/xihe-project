@@ -107,7 +107,6 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
         disabled: false,
         defaultModelProvider: "openai",
         defaultModelName: "gpt-4o-mini",
-        allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
         hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
         contextPolicy: { memory: { enabled: false, writeMode: "append", types: ["fact"] } },
         delegationPolicy: { maxCount: 8, maxDepth: 3 },

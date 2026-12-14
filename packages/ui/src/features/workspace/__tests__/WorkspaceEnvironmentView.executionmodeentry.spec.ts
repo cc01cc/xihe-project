@@ -282,7 +282,7 @@ describe("WorkspaceEnvironmentView execution mode entry", () => {
         expect(mockedApi.updateWorkspaceExecutionMode).not.toHaveBeenCalled();
     });
 
-    it("does not disguise a managed legacy non-docker value as docker", async () => {
+    it("does not disguise a managed non-docker value as docker", async () => {
         mockedApi.getWorkspaceEnvironment.mockResolvedValue({
             ...environment("windows-mxc"),
             storageMode: "managed_import",
@@ -290,9 +290,11 @@ describe("WorkspaceEnvironmentView execution mode entry", () => {
 
         const wrapper = await mountView(),
             fixed = wrapper.get('[data-testid="workspace-execution-mode-fixed"]');
+        // 不在套餐内的托管值按普通缺失显示占位符：不被顺手标成 Docker，也不再是「历史配置」。
         expect(fixed.text()).toContain("Windows 受控沙箱");
-        expect(fixed.text()).toContain("历史配置");
+        expect(fixed.text()).toContain("—");
         expect(fixed.text()).not.toContain("固定");
+        expect(fixed.text()).not.toContain("历史配置");
     });
 
     it("treats a missing storageMode as managed", async () => {
@@ -376,7 +378,7 @@ describe("WorkspaceEnvironmentView execution mode entry", () => {
         );
     });
 
-    it("shows a legacy direct-attach docker value as a disabled option", async () => {
+    it("offers only the direct-attach modes when the stored value is not one of them", async () => {
         mockedApi.getWorkspaceEnvironment.mockResolvedValue({
             ...environment("docker"),
             storageMode: "direct_attach",
@@ -384,27 +386,9 @@ describe("WorkspaceEnvironmentView execution mode entry", () => {
 
         const wrapper = await mountView();
         await openSelectAt(wrapper, 0);
-        expect(selectItemValues(wrapper)).toEqual(["docker", "windows-mxc", "windows-host"]);
-        const legacy = selectItemComponents(wrapper).find(
-            (item) => item.attributes("data-testid") === "workspace-execution-mode-legacy",
-        );
-        expect(legacy?.props("disabled")).toBe(true);
-        expect(legacy?.text()).toContain("历史配置");
-    });
-
-    it("labels an empty direct-attach execution mode as unknown", async () => {
-        mockedApi.getWorkspaceEnvironment.mockResolvedValue({
-            ...environment("windows-host"),
-            executionMode: "",
-            storageMode: "direct_attach",
-        } as never);
-
-        const wrapper = await mountView();
-        await openSelectAt(wrapper, 0);
-        const legacy = selectItemComponents(wrapper).find(
-            (item) => item.attributes("data-testid") === "workspace-execution-mode-legacy",
-        );
-        expect(legacy?.text()).toContain("未知");
+        // 旧值不映射成特殊「历史配置」项：选项面只有契约允许的两个模式，旧值当普通缺失。
+        expect(selectItemValues(wrapper)).toEqual(["windows-mxc", "windows-host"]);
+        // 旧值原样留在 modelValue（不映射成特殊项），触发器因此显示空态。`n        expect(selectModelValue(wrapper, '[data-testid="workspace-execution-mode"]')).toBe("docker");
     });
 
     it("rolls back and explains when an active job blocks the switch", async () => {

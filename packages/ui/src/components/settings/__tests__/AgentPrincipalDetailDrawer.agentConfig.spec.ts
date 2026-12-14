@@ -16,7 +16,6 @@ import WorkspaceMembersView from "../../../features/workspace/pages/WorkspaceMem
  *
  * <p>这一组用例钉的是**用户裁定后的信息架构**，不是某个具体原子名：</p>
  * <ol>
- *  <li>「允许模型白名单」退役：存量 `allowedModels` 可以读，但抽屉不再渲染、保存也不再提交；</li>
  *  <li>工作区维度（skill / MCP / 文件系统授权）只在工作区面出现 —— MCP 读面来自本工作区，
  *  授权通过 `mcp:&lt;serverId&gt;` 资源行落库；</li>
  *  <li>访问预设只是模板：导入后仍是可逐项编辑的草稿；</li>
@@ -139,8 +138,6 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
         disabled: false,
         defaultModelProvider: "openai",
         defaultModelName: "gpt-4o-mini",
-        // 存量行可以带白名单：读兼容，但界面不得再出现编辑入口。
-        allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
         hooks: null,
         contextPolicy: null,
         delegationPolicy: null,
@@ -249,32 +246,6 @@ beforeEach(() => {
     apiMock.listWorkspaceAgentSpawnSessions.mockResolvedValue({
         counts: { all: 0 },
         sessions: [],
-    });
-});
-
-describe("允许模型白名单停用", () => {
-    it("存量 allowedModels 只读兼容：抽屉不渲染白名单编辑区，保存 payload 也不带它", async () => {
-        const update = vi.fn<() => Promise<unknown>>(async () => ({
-            principalId: PRINCIPAL_ID,
-            defaultModelProvider: "anthropic",
-            defaultModelName: "claude-x",
-            allowedModels: null,
-            hooks: null,
-            contextPolicy: null,
-            delegationPolicy: null,
-        }));
-        apiMock.request.mockImplementation((path: string) => {
-            if (path.includes("/agent-principals/")) return update();
-            return Promise.resolve({ agents: [], bindableCandidates: [] });
-        });
-        const wrapper = mountDrawer();
-        await flushPromises();
-
-        expect(maybeTestid("apd-allowed-add")).toBeNull();
-        expect(maybeTestid("apd-allowed-0-provider")).toBeNull();
-        expect(wrapper.text()).not.toContain("允许模型白名单");
-        // Agent ↔ 模型是多对一：唯一模型意图仍可编辑并保存。
-        expect(testid("apd-model-binding-provider")).toBeTruthy();
     });
 });
 

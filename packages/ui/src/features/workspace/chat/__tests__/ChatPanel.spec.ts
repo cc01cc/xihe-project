@@ -12,6 +12,7 @@ import InputArea from "../components/InputArea.vue";
 import { i18n } from "../../../../i18n";
 import { api, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 
 vi.mock("vue-sonner", () => ({
     toast: {
@@ -185,7 +186,7 @@ beforeEach(() => {
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset();
-    vi.mocked(api.getMessages).mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches).mockReset();
     vi.mocked(api.getSessionBranches).mockResolvedValue({
         sessionId: SESSION_ID,
@@ -339,9 +340,9 @@ describe("ChatPanel empty-state recipient truth", () => {
 
 describe("ChatPanel session history state", () => {
     it("shows a loading state instead of the new-session empty state while history is in flight", async () => {
-        let releaseHistory!: (messages: never[]) => void;
+        let releaseHistory!: () => void;
         vi.mocked(api.getMessages).mockImplementationOnce(
-            () => new Promise((resolve) => (releaseHistory = resolve)),
+            () => new Promise((resolve) => (releaseHistory = () => resolve(messagePage([])))),
         );
 
         const wrapper = mountPanel();
@@ -351,7 +352,7 @@ describe("ChatPanel session history state", () => {
         expect(wrapper.find('[data-testid="chat-history-loading"]').exists()).toBe(true);
         expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(false);
 
-        releaseHistory([]);
+        releaseHistory();
         await flushPromises();
 
         expect(wrapper.find('[data-testid="chat-history-loading"]').exists()).toBe(false);
@@ -371,7 +372,7 @@ describe("ChatPanel session history state", () => {
         );
         expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(false);
 
-        vi.mocked(api.getMessages).mockResolvedValueOnce([]);
+        vi.mocked(api.getMessages).mockResolvedValueOnce(messagePage([]));
         await wrapper.get('[data-testid="chat-history-retry"]').trigger("click");
         await flushPromises();
 

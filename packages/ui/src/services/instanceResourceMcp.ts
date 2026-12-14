@@ -32,9 +32,9 @@ import type {
 function normalizeMcpServer(value: unknown): InstanceMcpServer {
     const raw = asRecord(value);
     return {
-        id: str(raw.id) || str(raw.serverId) || str(raw.name),
+        id: str(raw.id),
         name: str(raw.name),
-        transport: str(raw.transport) || str(raw.type) || "http",
+        transport: str(raw.transport),
         url: nullableStr(raw.url),
         command: nullableStr(raw.command),
         args: Array.isArray(raw.args)
@@ -54,7 +54,7 @@ function normalizeMcpServer(value: unknown): InstanceMcpServer {
         updatedAt: nullableStr(raw.updatedAt),
         states: {
             name: wireStateOf(raw, ["name"]),
-            transport: wireStateOf(raw, ["transport", "type"]),
+            transport: wireStateOf(raw, ["transport"]),
             url: wireStateOf(raw, ["url"]),
             command: wireStateOf(raw, ["command"]),
             args: wireStateOf(raw, ["args"]),

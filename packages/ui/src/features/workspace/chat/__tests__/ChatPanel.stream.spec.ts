@@ -11,6 +11,7 @@ import ApprovalModal from "../components/ApprovalModal.vue";
 import { i18n } from "../../../../i18n";
 import { api, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { useAgentStore } from "../../../../stores/agent";
 import { useChatStore } from "../stores/chat.ts";
 import type { ApprovalRequest } from "../../../../types";
@@ -184,7 +185,7 @@ beforeEach(() => {
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset();
-    vi.mocked(api.getMessages).mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches).mockReset();
     vi.mocked(api.getSessionBranches).mockResolvedValue({
         sessionId: SESSION_ID,
@@ -501,9 +502,9 @@ describe("ChatPanel first-screen message history", () => {
     it("requests the first message page once while branches resolve", async () => {
         // 首屏请求故意挂在途：重复请求的真实形态是「两条同时在飞」，
         // 若让第一条先落地再断言，Vue 的 watcher 冲刷时机差异会掩盖问题。
-        let releaseFirstPage: (messages: never[]) => void = () => undefined;
+        let releaseFirstPage: () => void = () => undefined;
         vi.mocked(api.getMessages).mockImplementation(
-            () => new Promise((resolve) => (releaseFirstPage = resolve)),
+            () => new Promise((resolve) => (releaseFirstPage = () => resolve(messagePage([])))),
         );
 
         const wrapper = mountPanel();
@@ -514,7 +515,7 @@ describe("ChatPanel first-screen message history", () => {
         expect(vi.mocked(api.getMessages)).toHaveBeenCalledTimes(1);
         expect(vi.mocked(api.getMessages).mock.calls[0]?.[1]).toBe(ROOT_BRANCH_ID);
 
-        releaseFirstPage([]);
+        releaseFirstPage();
         await flushPromises();
         expect(vi.mocked(api.getMessages)).toHaveBeenCalledTimes(1);
         wrapper.unmount();

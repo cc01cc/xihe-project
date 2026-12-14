@@ -328,7 +328,7 @@ export function useChatMessages(opts: {
             }
             loadKey = `${sessionId}:${branchId}`;
             inFlightMessageLoadKey = loadKey;
-            const rawPage = await api.getMessages(sessionId, branchId, {
+            const messagePage = await api.getMessages(sessionId, branchId, {
                 limit: MESSAGE_PAGE_SIZE,
             });
             if (
@@ -338,22 +338,12 @@ export function useChatMessages(opts: {
             ) {
                 return;
             }
-            // 兼容两形态：旧 CP 返回数组（忽略 limit ⇒ 自动退化全量）；新 CP 返回
-            // { messages|items, nextCursor, truncated }。
-            const rawMessages = Array.isArray(rawPage)
-                ? rawPage
-                : (rawPage.messages ?? rawPage.items ?? []);
-            const pageMeta = Array.isArray(rawPage) ? null : rawPage;
-            if (!Array.isArray(rawMessages)) {
-                markHistoryReady(sessionId);
-                return;
-            }
+            // 契约分页信封：`messages` 升序；`truncated=true` 且带 `nextCursor` 时才还有更旧一页。
             if (!olderExhausted.value) {
-                if (!olderCursor.value) olderCursor.value = pageMeta?.nextCursor ?? null;
-                if (pageMeta?.truncated && pageMeta?.nextCursor) hasOlderMessages.value = true;
-                else if (pageMeta === null) hasOlderMessages.value = false;
+                if (!olderCursor.value) olderCursor.value = messagePage.nextCursor ?? null;
+                hasOlderMessages.value = Boolean(messagePage.truncated && messagePage.nextCursor);
             }
-            const loadedMessages = mapRawMessages(rawMessages);
+            const loadedMessages = mapRawMessages(messagePage.messages);
             if (requiredMessageIds && chatStore.isStreaming(sessionId)) {
                 for (const message of loadedMessages) {
                     if (!requiredMessageIds.has(message.id)) continue;
@@ -419,19 +409,17 @@ export function useChatMessages(opts: {
                 before: cursor,
             });
             if (opts.sessionId() !== sessionId) return;
-            const rawMessages = Array.isArray(page) ? page : (page.messages ?? page.items ?? []);
-            const meta = Array.isArray(page) ? null : page;
             // 展开段触顶后不再发请求。只置 olderExhausted，不动 hasOlderMessages。
             if (expandedMessageCount.value >= MAX_EXPANDED_MESSAGES) {
                 olderExhausted.value = true;
                 return;
             }
-            const restored = chatStore.prependMessages(sessionId, mapRawMessages(rawMessages));
+            const restored = chatStore.prependMessages(sessionId, mapRawMessages(page.messages));
             // M 只增不减（双计数的核心：prepend 进表的行不得再被当超限丢弃）。
             expandedMessageCount.value += restored;
             foldedMessageCount.value = Math.max(0, foldedMessageCount.value - restored);
-            olderCursor.value = meta?.nextCursor ?? null;
-            hasOlderMessages.value = Boolean(meta?.truncated && meta?.nextCursor);
+            olderCursor.value = page.nextCursor ?? null;
+            hasOlderMessages.value = Boolean(page.truncated && page.nextCursor);
             if (!hasOlderMessages.value) olderExhausted.value = true;
         } catch (cause) {
             logger.error("Failed to load older messages", cause);

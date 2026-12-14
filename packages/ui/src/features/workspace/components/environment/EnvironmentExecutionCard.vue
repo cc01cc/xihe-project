@@ -37,7 +37,6 @@ const props = defineProps<{
     selectedExecutionMode: string;
     changingExecutionMode: boolean;
     isDirectAttachStorage: boolean;
-    hasLegacyExecutionMode: boolean;
     currentExecutionMode: string;
     managedExecutionModeLabel: string;
 }>();
@@ -200,16 +199,10 @@ function handleExecutionModeChange(value: string): void {
                     </dt>
                     <dd v-if="isDirectAttachStorage" class="min-w-0 text-right">
                         <Select
-                            :model-value="
-                                selectedExecutionMode ||
-                                (hasLegacyExecutionMode ? '__legacy_unknown__' : '')
-                            "
+                            :model-value="selectedExecutionMode"
                             :disabled="changingExecutionMode"
                             @update:model-value="
-                                (value) =>
-                                    handleExecutionModeChange(
-                                        String(value === '__legacy_unknown__' ? '' : (value ?? '')),
-                                    )
+                                (value) => handleExecutionModeChange(String(value ?? ''))
                             "
                         >
                             <SelectTrigger
@@ -221,16 +214,6 @@ function handleExecutionModeChange(value: string): void {
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem
-                                    v-if="hasLegacyExecutionMode"
-                                    :value="currentExecutionMode || '__legacy_unknown__'"
-                                    disabled
-                                    data-testid="workspace-execution-mode-legacy"
-                                >
-                                    {{ executionModeLabel(currentExecutionMode) }}（{{
-                                        t("workspace.executionModeLegacy")
-                                    }}）
-                                </SelectItem>
                                 <SelectItem
                                     v-for="mode in DIRECT_ATTACH_EXECUTION_MODES"
                                     :key="mode"

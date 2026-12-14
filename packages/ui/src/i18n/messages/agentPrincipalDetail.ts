@@ -32,17 +32,13 @@ export const messages = {
             modelProvider: "默认模型服务",
             modelName: "默认模型",
             modelBothOrNeither: "模型服务与模型必须同时填写或同时清空。",
-            allowedModels: "允许模型白名单",
-            allowedModelsHint: "留空 = 不限制；给了白名单后该主体只能使用列出的模型。",
+
             modelDiagnosticNone:
                 "模型服务「{provider}」暂无可用的对话连接。新建会话仍可完成；向该 Agent 发送消息时会提示配置连接。",
             modelDiagnosticSingle: "向该 Agent 发送消息时会使用连接「{name}」。",
             modelDiagnosticAmbiguous:
                 "新建会话仍可完成。向该 Agent 发送消息时，该模型服务的 {count} 条可用连接会产生歧义；请只保留一条，或在目标会话中显式指定连接。",
-            modelLegacyUnmapped:
-                "当前：{provider} / {model} —— 不在已登记连接中；保留原值可以直接保存，也可以在上面重新选择。",
-            allowedModelsAdd: "添加模型",
-            allowedModelsRemove: "移除该模型",
+
             modelSave: "保存模型",
             modelSaved: "模型设置已保存",
             reset: "还原",
@@ -274,18 +270,13 @@ export const messages = {
             modelProvider: "Default model service",
             modelName: "Default model",
             modelBothOrNeither: "Model service and model must both be filled or both cleared.",
-            allowedModels: "Allowed-models whitelist",
-            allowedModelsHint:
-                "Empty = unrestricted; with a whitelist this Agent may only use the listed models.",
+
             modelDiagnosticNone:
                 'Model service "{provider}" has no usable chat connection yet. Session creation still succeeds; sending to this Agent will prompt for a connection.',
             modelDiagnosticSingle: 'Sending to this Agent will use connection "{name}".',
             modelDiagnosticAmbiguous:
                 "Session creation still succeeds. Sending to this Agent is ambiguous because this model service has {count} usable connections. Keep only one, or choose a connection explicitly in the target session.",
-            modelLegacyUnmapped:
-                "Current: {provider} / {model} — not in any registered connection; keeping the value saves as-is, or pick again above.",
-            allowedModelsAdd: "Add model",
-            allowedModelsRemove: "Remove this model",
+
             modelSave: "Save model",
             modelSaved: "Model settings saved",
             reset: "Reset",

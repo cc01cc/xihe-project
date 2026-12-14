@@ -149,6 +149,14 @@ export type ApiSessionMessage = {
     }>;
 };
 
+/** 契约 `SessionMessagePage`：带分页参数（`limit`/`before`）时的读面外壳。 */
+export interface ApiSessionMessagePage {
+    messages: ApiSessionMessage[];
+    limit: number;
+    truncated: boolean;
+    nextCursor?: string;
+}
+
 export const sessionMessageApi = {
     async forkSession(
         sessionId: string,
@@ -259,26 +267,21 @@ export const sessionMessageApi = {
             { method: "POST" },
         );
     },
+    /**
+     * 读一页可见消息。**`limit` 必填**：契约只在带分页参数时返回
+     * `{messages, limit, truncated, nextCursor?}` 信封（不带分页参数是全量裸数组读，
+     * UI 一律不发起那种请求），所以读侧只有一种外壳。
+     */
     getMessages(
         sessionId: string,
         branchId: string,
-        options: { limit?: number; before?: string } = {},
-    ) {
-        // 分页参数**可选**；CP 未支持时忽略未知
-        // query（继续返回全量数组），调用方据此自动退化。
-        // 只有响应带 `nextCursor`/`truncated` 时 UI 才显示「加载更早」入口（不硬编码假设）。
-        const query = new URLSearchParams({ branchId });
-        if (options.limit !== undefined) query.set("limit", String(options.limit));
+        options: { limit: number; before?: string },
+    ): Promise<ApiSessionMessagePage> {
+        const query = new URLSearchParams({ branchId, limit: String(options.limit) });
         if (options.before) query.set("before", options.before);
-        return request<
-            | ApiSessionMessage[]
-            | {
-                  messages?: ApiSessionMessage[];
-                  items?: ApiSessionMessage[];
-                  nextCursor?: string | null;
-                  truncated?: boolean;
-              }
-        >(`/sessions/${encodeURIComponent(sessionId)}/messages?${query.toString()}`);
+        return request<ApiSessionMessagePage>(
+            `/sessions/${encodeURIComponent(sessionId)}/messages?${query.toString()}`,
+        );
     },
     deleteMessage(sessionId: string, messageId: string) {
         return apiDelete(

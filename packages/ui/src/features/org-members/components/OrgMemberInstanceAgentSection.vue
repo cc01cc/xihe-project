@@ -113,7 +113,6 @@ const principal = computed<AgentPrincipalDetail | null>(() => {
         disabled: row.disabled,
         defaultModelProvider: row.defaultModelProvider ?? null,
         defaultModelName: row.defaultModelName ?? null,
-        allowedModels: row.allowedModels ?? null,
         hooks: row.hooks ?? null,
         contextPolicy: row.contextPolicy ?? null,
         delegationPolicy: row.delegationPolicy ?? null,

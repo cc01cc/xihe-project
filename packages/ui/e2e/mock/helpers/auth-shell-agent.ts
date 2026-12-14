@@ -141,7 +141,7 @@ export async function installShellAgentStubs(page: Page): Promise<void> {
     });
     await page.route(/\/api\/v1\/agent-principals\/[^/]+\/presets(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await fulfilJson(route, { bindings: [] });
+        await fulfilJson(route, { items: [] });
     });
 
     // 上下文来源：单对象、只元数据（api.ts:3391-3399）。11 个不同 sessionId 共用这一条。

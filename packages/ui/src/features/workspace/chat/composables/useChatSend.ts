@@ -309,8 +309,7 @@ export function useChatSend(opts: {
     async function refreshMessageOnly(sessionId: string, branchId: string, messageId: string) {
         try {
             const page = await api.getMessages(sessionId, branchId, { limit: 50 });
-            const rows = Array.isArray(page) ? page : (page.messages ?? page.items ?? []);
-            const persisted = rows.find((message) => message.id === messageId);
+            const persisted = page.messages.find((message) => message.id === messageId);
             const current = chatStore
                 .getMessages(sessionId)
                 .find((message) => message.id === messageId);

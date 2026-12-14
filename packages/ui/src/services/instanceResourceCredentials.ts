@@ -24,7 +24,7 @@ function normalizeCredential(value: unknown): InstanceCredential {
     const raw = asRecord(value);
     return {
         id: str(raw.id),
-        label: str(raw.label) || str(raw.name),
+        label: str(raw.label),
         kind: raw.kind === "key_pair" ? "key_pair" : "token",
         deliveryTier: raw.deliveryTier === "reveal" ? "reveal" : "lease",
         status: raw.status === "disabled" ? "disabled" : "active",
@@ -34,7 +34,7 @@ function normalizeCredential(value: unknown): InstanceCredential {
         replacedAt: nullableStr(raw.replacedAt),
         referenceCount: num(raw.referenceCount),
         states: {
-            label: wireStateOf(raw, ["label", "name"]),
+            label: wireStateOf(raw, ["label"]),
             kind: wireStateOf(raw, ["kind"]),
             deliveryTier: wireStateOf(raw, ["deliveryTier"]),
             status: wireStateOf(raw, ["status"]),

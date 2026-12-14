@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { RotateCcw } from "@lucide/vue";
-import { ApiError, type AgentModelRef } from "../../composables/api";
+import { ApiError } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 // 换页时的整页草稿守卫；与 widget 内 `unsavedConfirmOpen` 共用同一 dirty 真源。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
@@ -84,12 +84,7 @@ export interface AgentPrincipalDetail {
     disabled: boolean;
     defaultModelProvider: string | null;
     defaultModelName: string | null;
-    /**
-     * 停用（2026-11-24 用户裁定）：Agent ↔ 模型是多对一，一个主体只绑一个
-     * provider+model 意图，「允许模型白名单」概念退役。字段保留为只读兼容（存量行可能非空），
-     * **抽屉不再渲染/校验/提交它**；CP 侧字段待删。
-     */
-    allowedModels?: AgentModelRef[] | null;
+
     hooks: Record<string, unknown> | null;
     contextPolicy: Record<string, unknown> | null;
     delegationPolicy: Record<string, unknown> | null;
@@ -226,7 +221,6 @@ const {
     modelDirty,
     modelDraft,
     modelIntent,
-    modelLegacyUnmapped,
     modelSaveBlocked,
     modelSaving,
     modelValid,
@@ -577,24 +571,10 @@ function discardAndClose() {
                         >
                             {{ modelDiagnosticText }}
                         </p>
-                        <p
-                            v-if="modelLegacyUnmapped"
-                            class="text-xs text-amber-600 dark:text-amber-400"
-                            data-testid="apd-model-legacy"
-                        >
-                            {{
-                                t(`${K}modelLegacyUnmapped`, {
-                                    provider: modelDraft.provider,
-                                    model: modelDraft.model,
-                                })
-                            }}
-                        </p>
                     </div>
                     <p v-if="bothOrNeitherError" class="text-xs text-destructive" role="alert">
                         {{ t(`${K}modelBothOrNeither`) }}
                     </p>
-                    <!-- 白名单已退役（Agent ↔ 模型多对一）。存量行的
-                         `allowedModels` 只做读取兼容，抽屉不再渲染、校验或提交它。 -->
                     <p
                         v-if="isUnknown('model')"
                         class="text-xs text-muted-foreground"

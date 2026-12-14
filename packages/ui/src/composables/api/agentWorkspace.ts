@@ -134,15 +134,14 @@ export const agentWorkspaceApi = {
         principalId: string,
     ): Promise<AgentRoleBinding[]> {
         const workspaceQuery = workspaceId ? `workspaceId=${encodeURIComponent(workspaceId)}&` : "";
+        // 契约 `AgentPrincipalRoleBindingListResponse`：信封恒为 `{items:[…]}`，行内
+        // `name`/`displayName` 标识预设、`atoms` 是本地化短标签（最多 12 条，`atomCount` 才是真实计数）。
         const raw = await request<{
             items?: Array<Record<string, unknown>>;
-            bindings?: Array<Record<string, unknown>>;
         }>(
             `/agent-principals/${encodeURIComponent(principalId)}/presets?${workspaceQuery}locale=${encodeURIComponent(catalogLocale())}`,
         );
-        // 实际 CP wire（2026-11-05 联调实测）用 `{bindings:[…]}`；冻结稿写的是 `{items:[…]}`。
-        // 两种信封都接受，字段同时兼容 roleName/roleDisplayName 与 name/displayName。
-        const rows = raw?.items ?? raw?.bindings;
+        const rows = raw?.items;
         if (!Array.isArray(rows)) {
             logger.warn("[agents] role envelope malformed; treated as empty");
             return [];
@@ -151,18 +150,9 @@ export const agentWorkspaceApi = {
             const bindingId = typeof row.bindingId === "string" ? row.bindingId : "";
             // The wire key is `presetId`; `AgentRoleBinding.roleId` is the UI projection.
             const roleId = typeof row.presetId === "string" ? row.presetId : "";
-            const name =
-                typeof row.roleName === "string"
-                    ? row.roleName
-                    : typeof row.name === "string"
-                      ? row.name
-                      : "";
+            const name = typeof row.name === "string" ? row.name : "";
             if (!bindingId || !roleId || !name) return [];
-            const rawAtoms = Array.isArray(row.atoms)
-                ? row.atoms
-                : Array.isArray(row.atomSummary)
-                  ? row.atomSummary
-                  : [];
+            const rawAtoms = Array.isArray(row.atoms) ? row.atoms : [];
             const atoms = rawAtoms.filter((atom): atom is string => typeof atom === "string");
             // UI 只展示前 3 个 + 总数，不铺全集。
             const atomSummary = atoms.slice(0, 3);
@@ -175,12 +165,7 @@ export const agentWorkspaceApi = {
                     bindingId,
                     roleId,
                     name,
-                    displayName:
-                        typeof row.roleDisplayName === "string"
-                            ? row.roleDisplayName
-                            : typeof row.displayName === "string"
-                              ? row.displayName
-                              : null,
+                    displayName: typeof row.displayName === "string" ? row.displayName : null,
                     scopeType: typeof row.scopeType === "string" ? row.scopeType : "",
                     scopeId: typeof row.scopeId === "string" ? row.scopeId : null,
                     scopeName: typeof row.scopeName === "string" ? row.scopeName : null,
@@ -188,7 +173,7 @@ export const agentWorkspaceApi = {
                     grantedBy: typeof row.grantedBy === "string" ? row.grantedBy : null,
                     atomSummary,
                     atomCount,
-                    atomsTruncated: row.atomsTruncated === true || atomCount > atomSummary.length,
+                    atomsTruncated: atomCount > atomSummary.length,
                 },
             ];
         });

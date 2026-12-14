@@ -108,7 +108,6 @@ function principal(overrides: Partial<AgentPrincipalDetail> = {}): AgentPrincipa
         disabled: false,
         defaultModelProvider: "openai",
         defaultModelName: "gpt-4o-mini",
-        allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
         hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
         contextPolicy: { memory: { enabled: false, writeMode: "append", types: ["fact"] } },
         delegationPolicy: { maxCount: 8, maxDepth: 3 },
@@ -633,60 +632,21 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(diagnostic.textContent).not.toContain("新建会话会失败");
     });
 
-    it("存量裸串：值不在任何已登记连接里 ⇒ 只警示、不清空、不改写", async () => {
-        mountDrawer({
-            principal: principal({
-                defaultModelProvider: "legacy-provider",
-                defaultModelName: "gpt-3.5-legacy",
-                allowedModels: null,
-            }),
-        });
-        await flushPromises();
-
-        const legacy = q('[data-testid="apd-model-legacy"]');
-        expect(legacy.textContent).toContain("legacy-provider");
-        expect(legacy.textContent).toContain("gpt-3.5-legacy");
-        // 原值仍在草稿里（选择器显示的就是它），没有被替换成空或自动改指某条连接。
+    it("存量裸串：值不在任何已登记连接里 ⇒ 不清空、不改写", async () => {
         const wrapper = mountDrawer({
             principal: principal({
                 defaultModelProvider: "legacy-provider",
                 defaultModelName: "gpt-3.5-legacy",
-                allowedModels: null,
             }),
         });
         await flushPromises();
+
+        // 原值仍在草稿里（选择器显示的就是它），没有被替换成空或自动改指某条连接。
         expect(
             selectModelValue(wrapper as never, '[data-testid="apd-model-binding-provider"]'),
         ).toBe("legacy-provider");
         expect(
             selectModelValue(wrapper as never, '[data-testid="apd-model-binding-model-name"]'),
         ).toBe("gpt-3.5-legacy");
-    });
-
-    it("白名单停用 —— 存量 allowedModels 不渲染、保存也不提交", async () => {
-        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
-            principalId: "p-1",
-            systemPrompt: null,
-            defaultModelProvider: "anthropic",
-            defaultModelName: "claude-x",
-            allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
-            hooks: null,
-            contextPolicy: null,
-            delegationPolicy: null,
-            acceptsDelegation: true,
-        });
-        const wrapper = mountDrawer();
-        await flushPromises();
-
-        // 存量行仍可读：不因字段存在就报错/清空；界面不再提供白名单编辑入口。
-        expect(maybe('[data-testid="apd-allowed-add"]')).toBeNull();
-        expect(wrapper.html()).not.toContain("apd-allowed-");
-
-        await pickAnthropic(wrapper);
-        await click("apd-save-all");
-
-        const body = update.mock.calls[0]![1] as Record<string, unknown>;
-        expect(Object.keys(body).sort()).toEqual(["defaultModelName", "defaultModelProvider"]);
-        expect("allowedModels" in body).toBe(false);
     });
 });

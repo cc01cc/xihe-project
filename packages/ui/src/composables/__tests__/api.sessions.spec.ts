@@ -435,11 +435,11 @@ describe("Session branch APIs", () => {
 
         fetchSpy.mockResolvedValueOnce({
             ok: true,
-            json: () => Promise.resolve([]),
+            json: () => Promise.resolve({ messages: [], limit: 50, truncated: false }),
         } as Response);
-        await api.getMessages(SESSION_ID, WORKSPACE_ID);
+        await api.getMessages(SESSION_ID, WORKSPACE_ID, { limit: 50 });
         expect(fetchSpy).toHaveBeenLastCalledWith(
-            `/api/v1/sessions/${SESSION_ID}/messages?branchId=${WORKSPACE_ID}`,
+            `/api/v1/sessions/${SESSION_ID}/messages?branchId=${WORKSPACE_ID}&limit=50`,
             expect.objectContaining({ headers: expect.any(Object) }),
         );
     });

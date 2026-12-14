@@ -303,6 +303,10 @@ function delegationUsage(sessionId: string): DelegationUsageView | null {
     return delegationUsageBySession.value.get(sessionId) ?? null;
 }
 
+/** 分叉锚点扫描：契约分页上限 200，最多翻 25 页（≈ 会话全量 2000 条的读面天花板）。 */
+const FORK_ANCHOR_PAGE_LIMIT = 200;
+const FORK_ANCHOR_MAX_PAGES = 25;
+
 async function handleFork(id: string) {
     const session = listSessions.value.find((item) => item.id === id);
     if (!session || sessionStore.currentSessionId !== id || forkingSessionId.value) return;
@@ -328,23 +332,32 @@ async function handleFork(id: string) {
         const visibleRoles = new Map(
             chatStore.getMessages(id).map((message) => [message.id, message.role]),
         );
-        const serverPage = await api.getMessages(id, sourceBranchId);
-        const serverMessages = Array.isArray(serverPage)
-            ? serverPage
-            : (serverPage.messages ?? serverPage.items ?? []);
+        // 分页信封读：从最新一页向更旧翻，直到找到一条**本端也可见**的终止 Run 消息。
         let anchorMessageId: string | undefined;
-        for (let index = serverMessages.length - 1; index >= 0; index -= 1) {
-            const message = serverMessages[index]!,
-                role = message.role.toLowerCase();
-            if (
-                visibleRoles.get(message.id) === role &&
-                (role === "user" || role === "assistant") &&
-                message.runId &&
-                terminalRunStatuses.has(message.runStatus ?? "")
-            ) {
-                anchorMessageId = message.id;
-                break;
+        let before: string | null = null;
+        for (let page = 0; page < FORK_ANCHOR_MAX_PAGES && !anchorMessageId; page += 1) {
+            const envelope = await api.getMessages(
+                id,
+                sourceBranchId,
+                before === null
+                    ? { limit: FORK_ANCHOR_PAGE_LIMIT }
+                    : { limit: FORK_ANCHOR_PAGE_LIMIT, before },
+            );
+            for (let index = envelope.messages.length - 1; index >= 0; index -= 1) {
+                const message = envelope.messages[index]!,
+                    role = message.role.toLowerCase();
+                if (
+                    visibleRoles.get(message.id) === role &&
+                    (role === "user" || role === "assistant") &&
+                    message.runId &&
+                    terminalRunStatuses.has(message.runStatus ?? "")
+                ) {
+                    anchorMessageId = message.id;
+                    break;
+                }
             }
+            if (!envelope.truncated || !envelope.nextCursor) break;
+            before = envelope.nextCursor;
         }
         if (!anchorMessageId) {
             toast.error(t("sidebar.forkAnchorUnavailable"));

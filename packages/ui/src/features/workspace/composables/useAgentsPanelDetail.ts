@@ -23,7 +23,6 @@ export function useAgentsPanelDetail(opts: { state: AgentsPanelState }) {
             disabled: agent.disabled,
             defaultModelProvider: agent.defaultModelProvider ?? null,
             defaultModelName: agent.defaultModelName ?? null,
-            allowedModels: agent.allowedModels ?? null,
             hooks: agent.hooks ?? null,
             contextPolicy: agent.contextPolicy ?? null,
             delegationPolicy: null,

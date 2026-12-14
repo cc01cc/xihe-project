@@ -10,7 +10,6 @@ import { causeErrorToastText } from "../../../lib/errorMessages";
 import { toast } from "vue-sonner";
 import { RefreshCw } from "@lucide/vue";
 import { useEnvironmentLabels } from "../composables/useEnvironmentLabels";
-import { DIRECT_ATTACH_EXECUTION_MODES } from "../lib/environmentLabels";
 import EnvironmentStatusPanel from "../components/environment/EnvironmentStatusPanel.vue";
 import EnvironmentStorageCard from "../components/environment/EnvironmentStorageCard.vue";
 import EnvironmentExecutionCard from "../components/environment/EnvironmentExecutionCard.vue";
@@ -148,17 +147,9 @@ const managedExecutionModeIsDocker = computed(() => currentExecutionMode.value =
 const executionBackendFrozen = computed(
     () => managedExecutionModeIsDocker.value || environment.value?.storageMode === "managed_import",
 );
-const hasLegacyExecutionMode = computed(
-    () =>
-        isDirectAttachStorage.value &&
-        !DIRECT_ATTACH_EXECUTION_MODES.includes(
-            currentExecutionMode.value as (typeof DIRECT_ATTACH_EXECUTION_MODES)[number],
-        ),
+const managedExecutionModeLabel = computed(() =>
+    managedExecutionModeIsDocker.value ? t("workspace.executionModeFixed") : "—",
 );
-const managedExecutionModeLabel = computed(() => {
-    if (managedExecutionModeIsDocker.value) return t("workspace.executionModeFixed");
-    return t("workspace.executionModeLegacy");
-});
 
 const storageBackendText = computed(() =>
     storageBackendLabel(String(environment.value?.storageBackend ?? "")),
@@ -374,7 +365,6 @@ onBeforeUnmount(stopPolling);
                         :selected-execution-mode="selectedExecutionMode"
                         :changing-execution-mode="changingExecutionMode"
                         :is-direct-attach-storage="isDirectAttachStorage"
-                        :has-legacy-execution-mode="hasLegacyExecutionMode"
                         :current-execution-mode="currentExecutionMode"
                         :managed-execution-mode-label="managedExecutionModeLabel"
                         @change-execution-mode="handleExecutionModeChange"

@@ -13,7 +13,7 @@
  * - `permissionsSnapshot` 的原子是 `{actionClass, resource?}`（`toValue:322-335`：resource 只在存在时给）。
  * - **capSource 四态**：explicit 非空 / explicit 空=零权限 / baseline 空=继承 / 缺省=无来源。
  *   空数组的语义由 capSource 决定，**不由长度猜** —— 继承态不能被说成零权限。
- * - 记忆信封 `{memories:[…]}`；角色绑定信封 `{bindings:[…]}`（实测 wire；另一种稿写 items，UI 两者都收）。
+ * - 记忆信封 `{memories:[…]}`；角色绑定信封 `{items:[…]}`（契约 `AgentPrincipalRoleBindingListResponse`）。
  * - 写面 cap（`PUT /workspaces/{ws}/agents/{pid}`）：**空体 ⇒ baseline**；`{permissions:[…]}` ⇒ explicit
  *   （`[]` 永远表示零权限，不是「用基线」）。响应 `{principalId,workspaceId,permissions,capSource}`。
  * - `hooks` 是**对象文档**（`{advisors:[…]}`）不是权限数组（数组投影会让订阅行永不亮）。
@@ -67,16 +67,15 @@ export interface MockAgentRoleBindingRow {
     bindingId: string;
     principalId: string;
     roleId: string;
-    roleName: string;
-    roleDisplayName: string;
+    name: string;
+    displayName: string;
     scopeType: string;
     scopeId: string | null;
     scopeName: string | null;
     isSystem: boolean;
     grantedBy: string;
-    atomSummary: string[];
+    atoms: string[];
     atomCount: number;
-    atomsTruncated: boolean;
 }
 
 const PID_EXPLICIT = "a1f0c4d2-7b3e-4c55-8f10-5d2c9b000201";
@@ -202,46 +201,43 @@ const SEED_ROLE_BINDINGS: MockAgentRoleBindingRow[] = [
         bindingId: "b1f0c4d2-7b3e-4c55-8f10-5d2c9b000501",
         principalId: PID_EXPLICIT,
         roleId: ROLE_EDITOR,
-        roleName: "WS_EDITOR",
-        roleDisplayName: "工作区读写",
+        name: "WS_EDITOR",
+        displayName: "工作区读写",
         scopeType: "workspace",
         scopeId: MOCK_AGENT_WORKSPACE_ID,
         scopeName: "Mock 主工作区",
         isSystem: true,
         grantedBy: "u1f0c4d2-7b3e-4c55-8f10-5d2c9b000001",
-        atomSummary: ["file_read", "file_write", "tool_execute"],
+        atoms: ["file_read", "file_write", "tool_execute"],
         atomCount: 5,
-        atomsTruncated: true,
     },
     {
         bindingId: "b1f0c4d2-7b3e-4c55-8f10-5d2c9b000502",
         principalId: PID_ZERO,
         roleId: ROLE_VIEWER,
-        roleName: "WS_VIEWER",
-        roleDisplayName: "工作区只读",
+        name: "WS_VIEWER",
+        displayName: "工作区只读",
         scopeType: "workspace",
         scopeId: MOCK_AGENT_WORKSPACE_ID,
         scopeName: "Mock 主工作区",
         isSystem: true,
         grantedBy: "u1f0c4d2-7b3e-4c55-8f10-5d2c9b000001",
-        atomSummary: ["file_read"],
+        atoms: ["file_read"],
         atomCount: 1,
-        atomsTruncated: false,
     },
     {
         bindingId: "b1f0c4d2-7b3e-4c55-8f10-5d2c9b000503",
         principalId: PID_INHERIT,
         roleId: ROLE_EDITOR,
-        roleName: "WS_EDITOR",
-        roleDisplayName: "工作区读写",
+        name: "WS_EDITOR",
+        displayName: "工作区读写",
         scopeType: "workspace",
         scopeId: MOCK_AGENT_WORKSPACE_ID,
         scopeName: "Mock 主工作区",
         isSystem: true,
         grantedBy: "u1f0c4d2-7b3e-4c55-8f10-5d2c9b000001",
-        atomSummary: ["file_read", "file_write", "tool_execute"],
+        atoms: ["file_read", "file_write", "tool_execute"],
         atomCount: 5,
-        atomsTruncated: true,
     },
 ];
 
@@ -284,8 +280,8 @@ export function agentRoleBindingsOf(principalId: string): MockAgentRoleBindingRo
  */
 /**
  * 角色 → 原子天花板（**mock 近似**，真值在 CP 的角色定义）。
- * **不用 `roleBindings.atomSummary`**：那是**截断的显示摘要**（种子里 atomCount=5 /
- * atomsTruncated=true 而 summary 只有 3 条），拿它当权威会少算原子。
+ * **不用 `roleBindings.atoms`**：那是**截断的显示摘要**（种子里 atomCount=5 而
+ * atoms 只有 3 条），拿它当权威会少算原子。
  */
 const ROLE_ATOM_CEILING: Record<string, MockAgentAtom[]> = {
     [ROLE_EDITOR]: [

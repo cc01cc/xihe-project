@@ -10,6 +10,7 @@ import ChatPanel from "../components/ChatPanel.vue";
 import { i18n } from "../../../../i18n";
 import { api, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { useChatStore } from "../stores/chat.ts";
 import type { Message } from "../../../../types";
 
@@ -161,7 +162,7 @@ beforeEach(() => {
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset();
-    vi.mocked(api.getMessages).mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches).mockReset();
     vi.mocked(api.getSessionBranches).mockResolvedValue({
         sessionId: SESSION_ID,
@@ -362,25 +363,27 @@ describe("· 失败发送指名连接与模型", () => {
     );
 
     it("刷新后按持久化消息顺序隐藏旧失败提示", async () => {
-        vi.mocked(api.getMessages).mockResolvedValue([
-            {
-                id: FAILED_MESSAGE_ID,
-                sessionId: SESSION_ID,
-                role: "user",
-                content: "old",
-                createdAt: "2026-11-24T23:00:00Z",
-                runStatus: "failed",
-                errorCode: "LLM_NOT_CONFIGURED",
-            },
-            {
-                id: "new-user",
-                sessionId: SESSION_ID,
-                role: "user",
-                content: "new",
-                createdAt: "2026-11-24T23:01:00Z",
-                runStatus: "succeeded",
-            },
-        ] as never);
+        vi.mocked(api.getMessages).mockResolvedValue(
+            messagePage([
+                {
+                    id: FAILED_MESSAGE_ID,
+                    sessionId: SESSION_ID,
+                    role: "user",
+                    content: "old",
+                    createdAt: "2026-11-24T23:00:00Z",
+                    runStatus: "failed",
+                    errorCode: "LLM_NOT_CONFIGURED",
+                },
+                {
+                    id: "new-user",
+                    sessionId: SESSION_ID,
+                    role: "user",
+                    content: "new",
+                    createdAt: "2026-11-24T23:01:00Z",
+                    runStatus: "succeeded",
+                },
+            ]) as never,
+        );
         const wrapper = mountPanel();
         await flushPromises();
         expect(api.getMessages).toHaveBeenCalled();

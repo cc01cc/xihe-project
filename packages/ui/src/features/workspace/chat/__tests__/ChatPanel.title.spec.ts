@@ -11,6 +11,7 @@ import InputArea from "../components/InputArea.vue";
 import { i18n } from "../../../../i18n";
 import { api, ApiError, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
+import { messagePage } from "../../../../test-utils/messagePage";
 import { toast } from "vue-sonner";
 import { useChatStore } from "../stores/chat.ts";
 
@@ -163,7 +164,7 @@ beforeEach(() => {
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
     vi.mocked(api.getMessages).mockReset();
-    vi.mocked(api.getMessages).mockResolvedValue([]);
+    vi.mocked(api.getMessages).mockResolvedValue(messagePage([]));
     vi.mocked(api.getSessionBranches).mockReset();
     vi.mocked(api.getSessionBranches).mockResolvedValue({
         sessionId: SESSION_ID,

@@ -256,13 +256,6 @@ export function useAgentPrincipalDetailDraftState(ctx: DraftStateContext) {
         return t(K + "modelDiagnosticNone", { provider: modelDraft.provider.trim() });
     });
 
-    /** 存量裸串：有 provider+model 但映射不到任何可见连接 ⇒ 只警示（保留原值可继续保存）。 */
-    const modelLegacyUnmapped = computed(
-        () =>
-            Boolean(modelDraft.provider.trim() && modelDraft.model.trim()) &&
-            modelDraft.connectionId === "",
-    );
-
     /** 存量意图：让组件把 provider+model 预填到三段（映射不到就留空，另显示「当前：…」）。 */
     const modelIntent = computed(() =>
         props.principal?.defaultModelProvider && props.principal?.defaultModelName
@@ -320,7 +313,7 @@ export function useAgentPrincipalDetailDraftState(ctx: DraftStateContext) {
         modelDirty,
         modelDraft,
         modelIntent,
-        modelLegacyUnmapped,
+
         modelProviderConnections,
         modelSaveBlocked,
         modelSaving,

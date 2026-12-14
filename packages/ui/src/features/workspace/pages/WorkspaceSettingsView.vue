@@ -78,7 +78,7 @@ const executionModeLabel = computed(() => {
     if (mode === "windows-mxc") return t("workspace.executionModeMxc");
     if (mode === "windows-host") return t("workspace.executionModeHost");
     if (mode === "docker") return t("workspace.executionModeDocker");
-    return mode ? t("workspace.executionModeLegacy") : "—";
+    return "—";
 });
 
 /**

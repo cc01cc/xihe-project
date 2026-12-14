@@ -146,7 +146,7 @@ export const shardMessages = {
             "受管工作区由执行服务托管存储，只能使用 Docker 执行后端；需要受控沙箱或宿主执行时，请新建直挂工作区。",
         executionModeDirectHint:
             "选择智能体运行任务时的隔离方式：受限沙盒更安全，宿主执行则不受沙盒限制。",
-        executionModeLegacy: "历史配置",
+
         maturityExperimental: "实验性",
         maturityPreview: "预览",
         maturityStable: "稳定",
@@ -514,7 +514,7 @@ export const shardMessages = {
             "Managed workspaces use service-managed storage and always run on the Docker execution backend. Create a direct-attach workspace to use controlled sandbox or host execution.",
         executionModeDirectHint:
             "Choose how agent tasks are isolated: the constrained sandbox is safer, while host execution is not sandboxed.",
-        executionModeLegacy: "Legacy value",
+
         maturityExperimental: "Experimental",
         maturityPreview: "Preview",
         maturityStable: "Stable",
