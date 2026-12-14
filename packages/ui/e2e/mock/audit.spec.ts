@@ -1,217 +1,79 @@
-import { type Page } from "@playwright/test";
+// timeout-exempt: 无长步骤；保留豁免注释只为与本车道其余 spec 一致
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
-import { setupMockAuth, setupMockSessions } from "./helpers/auth";
-import { selectByTestId } from "../helpers/select";
+import type { Page } from "@playwright/test";
+import { setupMockAuth } from "./helpers/auth";
 import { fulfilJson } from "./helpers/route-stubs";
+import { ACTION_TIMEOUT_MS } from "../timeouts";
 
-// 本文件有**故意**桩 503 的用例（`renders a recoverable API error` 验审计后端不可用时的降级
-// 横幅），逐条放行该端点的失败信号；其它端点不放行（allow 按来源加，不整体跳过判据）。
-test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/audit/entries`] });
+/**
+ * 实例审计页（`/settings/audit`）→ `GET /api/v1/audit/instance`（`auditInstance` store）。
+ *
+ * <p>这一页与"四域审计视图"（session / workspace / mcp / approval，`/audit/entries`）是两条
+ * 不同的面：本页只读 `audit_logs`（无工作区）+ `config_audit` 的 instance 层，筛选是**自由文本
+ * 精确匹配**（action / resourceType），因此这里的断言只围绕这条契约，不掺四域语义。</p>
+ *
+ * <p>错误面用例故意让端点回 503：逐条放行该端点的 >=400 通道与它的日志输出，其余通道不放行。</p>
+ */
+test.use({
+    mockAllow: [
+        ...DEFAULT_MOCK_ALLOW,
+        String.raw`/audit/instance`,
+        String.raw`Failed to load the instance audit ledger`,
+    ],
+});
 
-// Audit entries mirror the four-domain `v_audit_entries` user tier :
-// type tag + native status/summary/source, no internal fields.
-const chatEntry = {
-    type: "chat_run",
-    id: "run-a1",
-    sessionId: "session-1",
-    workspaceId: "11111111-1111-4111-8111-111111111111",
-    runId: "run-a1",
-    status: "succeeded",
-    summary: "gpt-5",
-    source: "user_submission",
-    errorCode: null,
-    scope: null,
-    cancelReason: null,
-    toolCallId: null,
-    approvalRequestId: null,
-    terminalOutcome: "success",
-    createdAt: "2026-09-09T01:00:00.000Z",
-    startedAt: null,
-    finishedAt: "2026-09-09T01:00:04.000Z",
-};
-
-// Entry policy snapshots mirror the exact wire shape of CP OperationPolicySummary
-// (wire contract): lower-case enums, nullable matchedRule/mode/allowedBy, and the
-// nullable `reused` session-reuse annotation (null = not applicable).
-const invAuto = {
-    type: "mcp_invocation",
-    id: "inv-auto",
-    sessionId: "session-1",
-    workspaceId: "11111111-1111-4111-8111-111111111111",
-    runId: "run-1",
-    status: "completed",
-    summary: "write_file",
-    source: "agent",
-    errorCode: null,
-    scope: null,
-    cancelReason: null,
-    toolCallId: "call-auto-1",
-    approvalRequestId: null,
-    terminalOutcome: null,
-    createdAt: "2026-09-09T01:00:00.000Z",
-    startedAt: "2026-09-09T01:00:00.000Z",
-    finishedAt: "2026-09-09T01:00:00.125Z",
-    // An auto verdict is always an allow with a non-null allowedBy (PolicyVerdict
-    // .allowedByMode); the underlying ask rule stays visible as matchedRule.
-    policy: {
-        effect: "allow",
-        sourceLayer: "builtin",
-        matchedRule: '{ write, "*", ask }',
-        reason: "requires approval for domain write",
-        mode: "auto",
-        allowedBy: "auto@session",
-        actionClass: "write",
-        shape: "structured",
-        reused: null,
+const BASE_ENTRIES = [
+    {
+        entryType: "audit_log" as const,
+        id: "aud-1",
+        action: "auth.login",
+        resourceType: "user",
+        resourceId: "u1",
+        actorUserId: "u1",
+        createdAt: "2026-12-14T08:00:00Z",
+        environment: null,
+        layer: null,
+        domain: null,
+        configKey: null,
+        detail: "succeeded",
+        source: "audit_logs" as const,
+        requestId: "req-1",
     },
-};
-
-const invAllow = {
-    ...invAuto,
-    id: "inv-allow",
-    summary: "read_file",
-    toolCallId: "call-allow-2",
-    policy: {
-        effect: "allow",
-        sourceLayer: "workspace",
-        matchedRule: '{ read, "src/**", allow }',
-        reason: "workspace rule allows reads under src",
-        mode: "manual",
-        allowedBy: null,
-        actionClass: "read",
-        shape: "structured",
-        reused: null,
+    {
+        entryType: "config_audit" as const,
+        id: "cfg-1",
+        action: "config.write",
+        resourceType: "config",
+        resourceId: null,
+        actorUserId: "u1",
+        createdAt: "2026-12-14T09:30:00Z",
+        environment: "instance",
+        layer: "instance",
+        domain: "provider",
+        configKey: "allowLoopback",
+        detail: null,
+        source: "config_audit" as const,
+        requestId: null,
     },
-};
+];
 
-const invReuse = {
-    ...invAuto,
-    id: "inv-reuse",
-    toolCallId: "call-reuse-4",
-    // The engine verdict is `ask`; the dispatch is then authorized by an exact
-    // session fingerprint reuse, which the projection annotates with reused=true.
-    policy: {
-        effect: "ask",
-        sourceLayer: "builtin",
-        matchedRule: '{ write, "*", ask }',
-        reason: "write requires approval",
-        mode: "manual",
-        allowedBy: null,
-        actionClass: "write",
-        shape: "structured",
-        reused: true,
-    },
-};
+interface AuditStubOptions {
+    /** 空数据：分页字段仍要按契约回填，不是 0。 */
+    empty?: boolean;
+    /** 让列表端点先失败（错误面用例），`recover()` 后恢复。 */
+    failing?: boolean;
+    totalPages?: number;
+}
 
-const invAsk = {
-    ...invAuto,
-    id: "inv-ask",
-    summary: "execute_command",
-    toolCallId: "call-ask-3",
-    policy: {
-        effect: "ask",
-        sourceLayer: "builtin",
-        matchedRule: '{ exec, "*", ask }',
-        reason: "exec requires approval",
-        mode: "manual",
-        allowedBy: null,
-        actionClass: "exec",
-        shape: "structured",
-        reused: null,
-    },
-};
+async function installAuditStubs(page: Page, options: AuditStubOptions = {}) {
+    const listRequests: string[] = [];
+    let failing = options.failing ?? false;
+    let empty = options.empty ?? false;
+    const totalPages = options.totalPages ?? 1;
 
-const invLegacy = {
-    ...invAuto,
-    id: "inv-legacy",
-    summary: "list_directory",
-    source: "agent",
-    toolCallId: "call-legacy-3",
-    policy: undefined,
-};
-
-const listEntries = [invAuto, invAllow, invReuse, invAsk, invLegacy, chatEntry];
-
-const DETAILS: Record<string, unknown> = {
-    "inv-auto": {
-        entry: invAuto,
-        timeline: [
-            {
-                sequence: 1,
-                eventType: "invocation.opened",
-                fromStatus: null,
-                toStatus: "active",
-                createdAt: "2026-09-09T01:00:00.000Z",
-            },
-            {
-                sequence: 2,
-                eventType: "attempt.succeeded",
-                fromStatus: "started",
-                toStatus: "succeeded",
-                actorType: "cp",
-                createdAt: "2026-09-09T01:00:00.125Z",
-            },
-        ],
-        attempts: [
-            {
-                id: "attempt-1",
-                invocationId: "inv-auto",
-                stage: "agent_dispatch",
-                retryNo: 0,
-                module: "agent",
-                status: "succeeded",
-                durationMs: 125,
-            },
-        ],
-    },
-    "inv-allow": { entry: invAllow, timeline: [], attempts: [] },
-    "inv-reuse": { entry: invReuse, timeline: [], attempts: [] },
-    "inv-ask": { entry: invAsk, timeline: [], attempts: [] },
-    "inv-legacy": { entry: invLegacy, timeline: [], attempts: [] },
-    "run-a1": {
-        entry: chatEntry,
-        timeline: [
-            {
-                sequence: 1,
-                eventType: "terminal",
-                fromStatus: "running",
-                toStatus: "succeeded",
-                terminalOutcome: "success",
-                createdAt: "2026-09-09T01:00:04.000Z",
-            },
-        ],
-        attempts: [],
-    },
-};
-
-async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error") {
-    const listRequests: string[] = [],
-        detailRequests: string[] = [];
-
-    await page.route("**/api/v1/audit/entries**", async (route) => {
-        const url = new URL(route.request().url()),
-            segments = url.pathname.split("/").filter(Boolean);
-        const id = segments.at(-1);
-        // List = /api/v1/audit/entries; detail = /api/v1/audit/entries/{type}/{id}.
-        const isDetail = segments.length === 6 && segments[3] === "entries" && id !== undefined;
-
-        if (isDetail) {
-            detailRequests.push(url.toString());
-            const detail = DETAILS[id as string];
-            if (!detail) {
-                await route.fulfill({
-                    status: 404,
-                    contentType: "application/json",
-                    body: JSON.stringify({ code: "AUDIT_ENTRY_NOT_FOUND" }),
-                });
-                return;
-            }
-            await fulfilJson(route, detail);
-            return;
-        }
-
-        listRequests.push(url.toString());
-        if (mode === "error") {
+    await page.route("**/api/v1/audit/instance*", async (route) => {
+        listRequests.push(route.request().url());
+        if (failing) {
             await route.fulfill({
                 status: 503,
                 contentType: "application/problem+json",
@@ -223,318 +85,149 @@ async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error"
             });
             return;
         }
-        if (mode === "empty") {
-            await fulfilJson(route, {
-                entries: [],
-                page: 0,
-                size: 20,
-                totalElements: 0,
-                totalPages: 0,
-            });
-            return;
-        }
-
-        const status = url.searchParams.get("status"),
-            typeFilter = url.searchParams.get("type");
-        const pageNumber = Number(url.searchParams.get("page") ?? "0");
-        if (typeFilter === "chat_run") {
-            await fulfilJson(route, {
-                entries: [chatEntry],
-                page: pageNumber,
-                size: 20,
-                totalElements: 1,
-                totalPages: 1,
-            });
-            return;
-        }
-        if (status === "failed") {
-            await fulfilJson(route, {
-                entries: [
-                    {
-                        ...invAuto,
-                        id: pageNumber === 0 ? "inv-failed-1" : "inv-failed-2",
-                        status: "failed",
-                        summary: `Failed entry page ${pageNumber + 1}`,
-                    },
-                ],
-                page: pageNumber,
-                size: 20,
-                totalElements: 21,
-                totalPages: 2,
-            });
-            return;
-        }
+        const url = new URL(route.request().url()),
+            pageNo = Number(url.searchParams.get("page") ?? 0),
+            size = Number(url.searchParams.get("size") ?? 20);
+        const entries = empty
+            ? []
+            : pageNo === 0
+              ? BASE_ENTRIES
+              : [{ ...BASE_ENTRIES[0], id: "aud-2", action: "auth.logout" }];
         await fulfilJson(route, {
-            entries: listEntries,
-            page: pageNumber,
-            size: 20,
-            totalElements: listEntries.length,
-            totalPages: 1,
+            entries,
+            page: pageNo,
+            size,
+            totalElements: empty ? 0 : totalPages * 2,
+            totalPages: empty ? 0 : totalPages,
         });
     });
 
-    return { listRequests, detailRequests };
+    return {
+        listRequests,
+        recover() {
+            failing = false;
+        },
+        becomeEmpty() {
+            empty = true;
+        },
+    };
 }
 
-function detailResponse(id: string) {
-    return (response: { url: () => string; status: () => number }) =>
-        response.url().includes(`/api/v1/audit/entries/`) &&
-        response.url().endsWith(`/${id}`) &&
-        response.status() === 200;
+async function openAuditPage(page: Page): Promise<void> {
+    // 默认夹具就是实例管理员（`CAPABILITY_PRESETS.instanceAdmin`），本页可见性 `cap:instance:admin` 满足。
+    await setupMockAuth(page);
 }
 
-test.describe("Audit read view (PLAN-0466)", () => {
-    test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Audit Session" }] });
-    });
-
-    test("lists entries, loads a detail timeline, filters status, paginates, and captures post-action view", async ({
-        page,
-    }, testInfo) => {
-        const requests = await installAuditRoutes(page, "normal");
+test.describe("实例审计页（/settings/audit）", () => {
+    test("lists ledger entries and shows the selected entry's trace", async ({ page }) => {
+        await openAuditPage(page);
+        // 桩要在 setupMockAuth 之后注册（LIFO：后注册者优先，否则被 404 兜底吞掉）。
+        const stubs = await installAuditStubs(page);
         await page.goto("/settings/audit");
 
-        await expect(page.getByTestId("settings-audit-heading")).toBeVisible();
-        await expect(page.getByTestId("settings-audit-entry-inv-auto")).toBeVisible();
-        expect(new URL(requests.listRequests[0]).searchParams.get("size")).toBe("20");
-
-        const detailResponsePromise = page.waitForResponse(detailResponse("inv-auto"));
-        await page.getByTestId("settings-audit-entry-inv-auto").click();
-        await detailResponsePromise;
-        await expect(
-            page.getByTestId("settings-audit-items").getByText("write_file"),
-        ).toBeVisible();
-        await expect(page.getByText("agent_dispatch", { exact: true })).toBeVisible();
-        await expect(page.getByTestId("settings-audit-events")).toContainText("invocation.opened");
-        await expect(page.getByTestId("settings-audit-events")).toContainText("active");
-        await page.screenshot({
-            path: testInfo.outputPath("audit-after-detail.png"),
-            fullPage: true,
+        await expect(page.getByTestId("settings-audit-heading")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
         });
+        expect(stubs.listRequests).toHaveLength(1);
+        expect(new URL(stubs.listRequests[0]!).searchParams.get("page")).toBe("0");
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toBeVisible();
+        await expect(page.getByTestId("settings-audit-entry-cfg-1")).toBeVisible();
+        await expect(page.getByTestId("settings-audit-no-selection")).toBeVisible();
 
-        await selectByTestId(page, "settings-audit-status", "failed");
-        await expect(page.getByTestId("settings-audit-entry-inv-failed-1")).toBeVisible();
-        const filteredRequest = requests.listRequests.at(-1);
-        expect(filteredRequest).toBeDefined();
-        expect(new URL(filteredRequest!).searchParams.get("status")).toBe("failed");
-        expect(new URL(filteredRequest!).searchParams.get("page")).toBe("0");
+        // 选中审计日志：来源、请求 id、redacted detail 都从票据来，不在前端拼。
+        await page.getByTestId("settings-audit-entry-aud-1").click();
+        await expect(page.getByTestId("settings-audit-no-selection")).toBeHidden();
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toHaveAttribute(
+            "data-active",
+            "true",
+        );
+        const trace = page.getByTestId("audit-view");
+        await expect(trace).toContainText("audit_logs");
+        await expect(trace).toContainText("req-1");
+        await expect(trace).toContainText("succeeded");
 
-        await page.getByRole("button", { name: "下一页" }).click();
-        await expect(page.getByTestId("settings-audit-entry-inv-failed-2")).toBeVisible();
-        const pagedRequest = requests.listRequests.at(-1);
-        expect(pagedRequest).toBeDefined();
-        expect(new URL(pagedRequest!).searchParams.get("page")).toBe("1");
-        expect(requests.detailRequests).toHaveLength(1);
+        // 配置审计行额外给出 instance 层的环境/域/键三元组。
+        await page.getByTestId("settings-audit-entry-cfg-1").click();
+        await expect(trace).toContainText("instance / provider / allowLoopback");
     });
 
-    test("scopes the list request by the type filter", async ({ page }) => {
-        const requests = await installAuditRoutes(page, "normal");
-        await page.goto("/settings/audit");
-
-        await selectByTestId(page, "settings-audit-type", "chat_run");
-        await expect(page.getByTestId("settings-audit-entry-run-a1")).toBeVisible();
-        const filteredRequest = requests.listRequests.at(-1);
-        expect(filteredRequest).toBeDefined();
-        expect(new URL(filteredRequest!).searchParams.get("type")).toBe("chat_run");
-        expect(new URL(filteredRequest!).searchParams.get("status")).toBeNull();
-    });
-
-    test("shows per-entry verdicts, the auto highlight and the legacy no-verdict state", async ({
+    test("filters by action and resource type, and refuses an over-long filter locally", async ({
         page,
     }) => {
-        await installAuditRoutes(page, "normal");
+        await openAuditPage(page);
+        const stubs = await installAuditStubs(page);
         await page.goto("/settings/audit");
-
-        const autoResponse = page.waitForResponse(detailResponse("inv-auto"));
-        await page.getByTestId("settings-audit-entry-inv-auto").click();
-        await autoResponse;
-
-        const autoItem = page.getByTestId("settings-audit-items");
-        await expect(autoItem.getByTestId("settings-audit-policy-call-auto-1")).toBeVisible();
-        await expect(autoItem.getByTestId("settings-audit-policy-call-auto-1-effect")).toHaveText(
-            "允许",
-        );
-        await expect(
-            autoItem.getByTestId("settings-audit-policy-call-auto-1-matched-rule"),
-        ).toHaveText('{ write, "*", ask }');
-        await expect(
-            autoItem.getByTestId("settings-audit-policy-call-auto-1-source-layer"),
-        ).toHaveText("内置层");
-        await expect(autoItem.getByTestId("settings-audit-policy-call-auto-1-mode")).toHaveText(
-            "自动放行",
-        );
-        await expect(
-            autoItem.getByTestId("settings-audit-policy-call-auto-1-allowed-by"),
-        ).toContainText("由 auto 放行");
-        await expect(
-            autoItem.getByTestId("settings-audit-policy-call-auto-1-allowed-by"),
-        ).toContainText("auto@session");
-        await expect(autoItem.getByText("工具调用: call-auto-1")).toBeVisible();
-
-        const allowResponse = page.waitForResponse(detailResponse("inv-allow"));
-        await page.getByTestId("settings-audit-entry-inv-allow").click();
-        await allowResponse;
-        const allowItem = page.getByTestId("settings-audit-items");
-        await expect(allowItem.getByText("read_file", { exact: true })).toBeVisible();
-        await expect(allowItem.getByTestId("settings-audit-policy-call-allow-2-effect")).toHaveText(
-            "允许",
-        );
-        await expect(
-            allowItem.getByTestId("settings-audit-policy-call-allow-2-matched-rule"),
-        ).toHaveText('{ read, "src/**", allow }');
-        await expect(
-            allowItem.getByTestId("settings-audit-policy-call-allow-2-source-layer"),
-        ).toHaveText("工作区层");
-        await expect(allowItem.getByTestId("settings-audit-policy-call-allow-2-mode")).toHaveText(
-            "手动审批",
-        );
-        await expect(
-            allowItem.getByTestId("settings-audit-policy-call-allow-2-allowed-by"),
-        ).toHaveCount(0);
-
-        // A plain ask verdict has no allowedBy and must keep rendering the ask label.
-        const askResponse = page.waitForResponse(detailResponse("inv-ask"));
-        await page.getByTestId("settings-audit-entry-inv-ask").click();
-        await askResponse;
-        const askItem = page.getByTestId("settings-audit-items");
-        await expect(askItem.getByTestId("settings-audit-policy-call-ask-3-effect")).toHaveText(
-            "询问",
-        );
-        await expect(
-            askItem.getByTestId("settings-audit-policy-call-ask-3-matched-rule"),
-        ).toHaveText('{ exec, "*", ask }');
-        await expect(
-            askItem.getByTestId("settings-audit-policy-call-ask-3-source-layer"),
-        ).toHaveText("内置层");
-        await expect(askItem.getByTestId("settings-audit-policy-call-ask-3-mode")).toHaveText(
-            "手动审批",
-        );
-        await expect(
-            askItem.getByTestId("settings-audit-policy-call-ask-3-allowed-by"),
-        ).toHaveCount(0);
-
-        const legacyResponse = page.waitForResponse(detailResponse("inv-legacy"));
-        await page.getByTestId("settings-audit-entry-inv-legacy").click();
-        await legacyResponse;
-        const legacyItem = page.getByTestId("settings-audit-items");
-        await expect(legacyItem.getByTestId("settings-audit-policy-absent-inv-legacy")).toHaveText(
-            "无判定记录（旧记录或非 MCP 路径）",
-        );
-        await expect(legacyItem.getByTestId("settings-audit-policy-call-legacy-3")).toHaveCount(0);
-
-        const autoAgain = page.waitForResponse(detailResponse("inv-auto"));
-        await page.getByTestId("settings-audit-entry-inv-auto").click();
-        await autoAgain;
-        await page.getByText("判定详情").click();
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-reason")).toBeVisible();
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-reason")).toHaveText(
-            "requires approval for domain write",
-        );
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-action-class")).toHaveText(
-            "write",
-        );
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-shape")).toHaveText(
-            "结构化",
-        );
-
-        // Only the reused=true entry carries the reuse marker (icon + text); the null rows
-        // and the null rows must not have reuse invented for them.
-        const reuseResponse = page.waitForResponse(detailResponse("inv-reuse"));
-        await page.getByTestId("settings-audit-entry-inv-reuse").click();
-        await reuseResponse;
-        const reuseItem = page.getByTestId("settings-audit-items");
-        await expect(reuseItem.getByTestId("settings-audit-policy-call-reuse-4-effect")).toHaveText(
-            "询问",
-        );
-        await expect(reuseItem.getByTestId("settings-audit-policy-call-reuse-4-reused")).toHaveText(
-            "由复用放行",
-        );
-        await expect(
-            reuseItem.getByTestId("settings-audit-policy-call-reuse-4-reused").locator("svg"),
-        ).toHaveCount(1);
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-reused")).toHaveCount(0);
-        await expect(page.getByTestId("settings-audit-policy-call-allow-2-reused")).toHaveCount(0);
-        await expect(page.getByTestId("settings-audit-policy-call-ask-3-reused")).toHaveCount(0);
-        await expect(page.getByTestId("settings-audit-policy-absent-inv-legacy")).toHaveCount(0);
-
-        // The answerer annotation is unimplemented: the view must not invent it.
-        await expect(page.getByTestId("settings-audit-items").getByText(/回答者/)).toHaveCount(0);
-    });
-
-    test("renders an explicit empty state", async ({ page }) => {
-        await installAuditRoutes(page, "empty");
-        await page.goto("/settings/audit");
-
-        await expect(page.getByTestId("settings-audit-empty")).toBeVisible();
-        await expect(page.getByTestId("settings-audit-no-selection")).toBeVisible();
-    });
-
-    test("renders a recoverable API error", async ({ page }) => {
-        await installAuditRoutes(page, "error");
-        await page.goto("/settings/audit");
-
-        // 统一错误面只渲染本地化文案，**绝不**渲染 problem.detail 原文
-        //（`SettingsErrorSurface.vue:24` 注释即判据）。
-        const errorPanel = page.getByTestId("settings-error-panel");
-        await expect(errorPanel).toBeVisible();
-        await expect(errorPanel).toContainText("请求失败，请稍后重试；若多次失败请联系管理员。");
-        await expect(errorPanel).not.toContainText("Audit backend unavailable");
-        await expect(page.getByTestId("settings-audit-no-selection")).toBeVisible();
-    });
-});
-
-test.describe("Audit policy verdict on mobile (PLAN-0328 T1.15)", () => {
-    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-
-    test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Audit Session" }] });
-    });
-
-    test("renders the verdict block, bypass highlight and legacy state at 390x844", async ({
-        page,
-    }, testInfo) => {
-        await installAuditRoutes(page, "normal");
-        await page.goto("/settings/audit");
-
-        const autoResponse = page.waitForResponse(detailResponse("inv-auto"));
-        await page.getByTestId("settings-audit-entry-inv-auto").click();
-        await autoResponse;
-
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-effect")).toHaveText(
-            "允许",
-        );
-        await expect(
-            page.getByTestId("settings-audit-policy-call-auto-1-allowed-by"),
-        ).toContainText("由 auto 放行");
-
-        const legacyResponse = page.waitForResponse(detailResponse("inv-legacy"));
-        await page.getByTestId("settings-audit-entry-inv-legacy").click();
-        await legacyResponse;
-        await expect(page.getByTestId("settings-audit-policy-absent-inv-legacy")).toHaveText(
-            "无判定记录（旧记录或非 MCP 路径）",
-        );
-
-        const reuseResponse = page.waitForResponse(detailResponse("inv-reuse"));
-        await page.getByTestId("settings-audit-entry-inv-reuse").click();
-        await reuseResponse;
-        await expect(page.getByTestId("settings-audit-policy-call-reuse-4-reused")).toHaveText(
-            "由复用放行",
-        );
-
-        const autoAgain = page.waitForResponse(detailResponse("inv-auto"));
-        await page.getByTestId("settings-audit-entry-inv-auto").click();
-        await autoAgain;
-        await page.getByText("判定详情").first().click();
-        await expect(page.getByTestId("settings-audit-policy-call-auto-1-reason")).toBeVisible();
-
-        await expect(
-            page.getByTestId("settings-audit-policy-call-auto-1-allowed-by"),
-        ).toBeInViewport();
-        await page.screenshot({
-            path: testInfo.outputPath("audit-policy-mobile-390x844.png"),
-            fullPage: true,
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
         });
+
+        const actionFilter = page.getByTestId("settings-audit-action");
+        await actionFilter.fill("auth.login");
+        await actionFilter.blur();
+        await expect
+            .poll(() => new URL(stubs.listRequests.at(-1)!).searchParams.get("action"))
+            .toBe("auth.login");
+
+        const resourceTypeFilter = page.getByTestId("settings-audit-resource-type");
+        await resourceTypeFilter.fill("user");
+        await resourceTypeFilter.blur();
+        await expect
+            .poll(() => new URL(stubs.listRequests.at(-1)!).searchParams.get("resourceType"))
+            .toBe("user");
+        // 筛选是新查询，必须回第 1 页（复用游标会让空筛选渲染 `2 / 1`）。
+        expect(new URL(stubs.listRequests.at(-1)!).searchParams.get("page")).toBe("0");
+
+        // 自由文本筛选走 `instance.auditFilter` 的 64 码点上限：超长只报错，不发请求。
+        const before = stubs.listRequests.length;
+        await actionFilter.fill("x".repeat(65));
+        await actionFilter.blur();
+        await expect(page.getByTestId("settings-audit-action-error")).toBeVisible();
+        expect(stubs.listRequests.length).toBe(before);
+    });
+
+    test("paginates through the ledger", async ({ page }) => {
+        await openAuditPage(page);
+        const stubs = await installAuditStubs(page, { totalPages: 2 });
+        await page.goto("/settings/audit");
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+
+        await page.getByRole("button", { name: "下一页" }).click();
+        await expect
+            .poll(() => new URL(stubs.listRequests.at(-1)!).searchParams.get("page"))
+            .toBe("1");
+        await expect(page.getByTestId("settings-audit-entry-aud-2")).toBeVisible();
+        // 第 2 页不能再点「下一页」（totalPages=2）。
+        await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
+    });
+
+    test("renders the empty ledger without inventing rows", async ({ page }) => {
+        await openAuditPage(page);
+        await installAuditStubs(page, { empty: true });
+        await page.goto("/settings/audit");
+
+        await expect(page.getByTestId("settings-audit-empty")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toHaveCount(0);
+    });
+
+    test("surfaces a 503 as a recoverable error surface and recovers on retry", async ({
+        page,
+    }) => {
+        await openAuditPage(page);
+        const stubs = await installAuditStubs(page, { failing: true });
+        await page.goto("/settings/audit");
+
+        await expect(page.getByTestId("settings-error-panel")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        stubs.recover();
+        await page.getByTestId("settings-error-retry").click();
+        await expect(page.getByTestId("settings-audit-entry-aud-1")).toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("settings-error-panel")).toBeHidden();
     });
 });

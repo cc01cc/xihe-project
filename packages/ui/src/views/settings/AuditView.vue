@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRuntimeT, useT } from "@/i18n/useT";
 import { formatDateTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
@@ -47,6 +47,9 @@ const selectedEntry = computed<AuditInstanceEntry | null>(
 async function load(page = 0) {
     actionIssue.value = filterIssue(actionFilter.value);
     resourceTypeIssue.value = filterIssue(resourceTypeFilter.value);
+    // 本地校验不过就不发请求：这两个字段是精确匹配的自由文本，把超长/含控制字符的串送上去
+    // 既换不来数据，又会在服务端留下一条无意义的查询；保留当前列表 + 就地报错即可。
+    if (actionIssue.value || resourceTypeIssue.value) return;
     await store.load({
         action: actionFilter.value || undefined,
         resourceType: resourceTypeFilter.value || undefined,
@@ -94,6 +97,13 @@ onMounted(() => {
     if (canRead.value) {
         void load();
     }
+});
+
+// 能力投影是异步到达的（`/me/permissions`）：挂载时还没有 atom 就只会渲染闸门，
+// 一旦投影到齐、`canRead` 变 true，内容列会渲染出来 —— 此时必须补一次取数，
+// 否则页面停在「有壳、空表、且从没发过请求」的静默态。
+watch(canRead, (canRead) => {
+    if (canRead) void load();
 });
 </script>
 
