@@ -1,5 +1,6 @@
 // timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { selectByTestId, selectLabelFor } from "../helpers/select";
 import { generateE2EPassword } from "./helpers/password";
 import { openContextPanel } from "../helpers/context-panel";
 import { ensureWorkspace } from "./helpers/workspace";
@@ -116,9 +117,13 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     // 已知产品缺陷不是车道/环境门，但 fixme 标注不带 `skip` reason，
     // 分类器只会看到 «no skip annotation reason»。用 skip(true, reason) 把原因明确写进
     // skip annotation，便于逐条点名；恢复条件是产品修复后重写本用例。
+    // 2026-12-14 已把本用例从 native `<select>` 语义改到 reka `Select` 适配层（H1 根因：产品控件
+    // 没有 DOM value，`selectOption()` / `toHaveValue()` 因此永远不可能通过）。剩下的未证实项只有
+    // 「reload 后 workspace 层该字段是否填充」——2026-10-29 的读数是 20s 仍为空而 API 读回 `auto`，
+    // 需要真栈窗口复跑确认。真栈验收命令见 `internal/A03-xihe/tasks/active/task-2324.md`。
     test.skip(
         true,
-        "BL-144: after reload the workspace-layer approval-policy select never populates (empty value at 20s) while the API read-back is 'auto'",
+        "BL-144: 已改用 reka Select 适配层；待真栈复核 reload 后 workspace 层 approval-policy 触发器是否填充（API 读回 auto，2026-10-29 读数为空）",
     );
     const auth = await register(request);
     await installAuth(page, auth);
@@ -133,7 +138,9 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     await expect(domain).toBeVisible();
     await domain.locator("button").first().click();
 
-    const modeSelect = page.getByTestId("config-field-approval-policy-mode").locator("select");
+    // 产品控件是 reka `Select`（触发器是 button，选项在 popup 的 role=option，DOM 上没有 value），
+    // 所以 `selectOption()` / `toHaveValue()` 不适用；`e2e/helpers/select.ts` 是唯一适配层。
+    const modeSelect = page.getByTestId("config-select-approval-policy-mode");
     await expect(modeSelect).toBeVisible();
 
     const [saveRequest] = await Promise.all([
@@ -144,7 +151,7 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
                     `/api/v1/workspaces/${auth.workspaceId}/config/approval-policy`,
         ),
         (async () => {
-            await modeSelect.selectOption("auto");
+            await selectByTestId(page, "config-select-approval-policy-mode", "auto");
             await domain.getByRole("button", { name: "保存" }).click();
         })(),
     ]);
@@ -162,9 +169,11 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     // loaded full-matrix run the workspace layer values can land after the old 5s
     // budget (observed empty select on 2026-10-29 full + isolated reruns while the
     // API read-back already reported "auto"). Keep the assertion, widen the wait.
-    await expect(
-        page.getByTestId("config-field-approval-policy-mode").locator("select"),
-    ).toHaveValue("auto", { timeout: LONG_TIMEOUT_MS });
+    // 触发器文案按「wire 值 → i18n 键」由适配层取，不在用例里抄文案副本。
+    await expect(page.getByTestId("config-select-approval-policy-mode")).toContainText(
+        selectLabelFor("config-select-approval-policy-mode", "auto"),
+        { timeout: LONG_TIMEOUT_MS },
+    );
 
     await page.screenshot({
         scale: "css",

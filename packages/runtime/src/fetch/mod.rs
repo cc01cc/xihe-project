@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires public outbound network"]
+    #[ignore = "requires public outbound network (CI sandbox has none); manual only"]
     async fn public_https_small_response_is_readable() {
         let result = web_fetch_with_header_allowlist(
             "https://example.com/",

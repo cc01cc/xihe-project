@@ -213,7 +213,7 @@ async fn collect_until(
 }
 
 #[tokio::test]
-#[ignore = "probe; run with: cargo test --test session_probe_test -- --ignored --nocapture"]
+#[ignore = "requires a live runtime host + probe env (XIHE_PROBE_*, see DEV-002 §3); manual only: cargo test --test session_probe_test -- --ignored --nocapture"]
 async fn session_probe() {
     let mut failures: Vec<String> = Vec::new();
     let docker = Docker::connect_with_local_defaults().expect("docker connect");

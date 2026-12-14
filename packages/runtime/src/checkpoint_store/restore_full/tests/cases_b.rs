@@ -65,7 +65,7 @@ pub(crate) fn v3_symlink_probe() {
 }
 
 #[test]
-#[ignore = "git-checkout parity: 3 tiers x 3 slices + negative expectations"]
+#[ignore = "manual git-checkout parity matrix (3 tiers x 3 slices + negative expectations); needs git + writable store, run --ignored --test-threads=1"]
 pub(crate) fn v3_git_checkout_parity() {
     let temp = tempfile::tempdir().expect("tempdir");
     let mut tiers = Vec::new();
@@ -530,7 +530,7 @@ pub(crate) fn compare_v3_targets(
 }
 
 #[test]
-#[ignore = "1000-file restore must have zero content differences"]
+#[ignore = "manual heavy restore (1000 files, zero-diff assertion); minutes-scale disk I/O, run --ignored --nocapture"]
 pub(crate) fn v5_1000_file_restore_zero_diff() {
     let workspace = workspace();
     let root = workspace.path().join("v5-ws");

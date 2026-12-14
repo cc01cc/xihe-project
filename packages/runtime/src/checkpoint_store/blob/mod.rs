@@ -311,7 +311,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "manual 10k blob timing diagnostic; run with --ignored --nocapture"]
+    #[ignore = "manual perf diagnostic (10k blobs, timing only, no assertion); run --ignored --nocapture"]
     fn diagnose_write_blob_10k() {
         let dir = tempfile::tempdir().expect("tempdir");
         reset_blob_timing();
