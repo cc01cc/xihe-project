@@ -15,7 +15,7 @@ doc_type: standard
 测试分四层：单元证明模块边界内正确，集成证明模块按同一份契约协作，E2E 证明真实进程与浏览器能走通，契约测试证明两侧对同一个 schema。四层不能互相替代，绿一层只说明那一层的对象通过。
 
 本册是测试话题的单一入口：分层、目录、命令、判据、隔离、评测、门与假绿排查都在这里。
-命令以 `mise.toml`、`config/test-lanes.json`、`packages/xhkit/gates.registry.json` 为准，不抄用例数与门数。
+命令以 `mise.toml` 的 `[tasks.*]` 为准，不抄用例数与门数（`mise tasks` 现查）。
 
 适用范围：改代码前后选层补测、跑验收、判读失败归属。环境与栈见 DEV-002，文档规则见 DEV-030。
 
@@ -105,6 +105,7 @@ UI 侧命令都在 `packages/ui` 下执行；`test:e2e` 与 `test:e2e:nav-click`
 - `XIHE_UI_PORT` 未设时用非 stack 端口 12750；显式设置必须避开 stack 段（12630–12634、12640–12644 等）。
 - mock 车道跑 `chain-proof.setup.ts`：`globalSetup` 用真实请求自证链路，与期望不符即红。
 - 真实栈验收先起栈，再设 `XIHE_E2E_EXTERNAL_SERVER=1` 与 `XIHE_E2E_PROFILE=host`，对已起栈跑 `@host` 或 `e2e/real` 的 spec。
+  **2026-12-14 修正**：`mise run test:e2e:host:real` 曾调已退役的 `scripts/e2e-host.mts`；现改为对已起的栈直驱 Playwright（内部设 `XIHE_E2E_PROFILE=host` + `XIHE_E2E_EXTERNAL_SERVER=1`、`--retries=0`）。先用 `mise run dev` 起栈，再 `mise run test:e2e:host:real -- e2e/real/<spec>.spec.ts`。
 - real 车道需要 `XIHE_E2E_REAL_XIAOMI_KEY` 与 `XIHE_E2E_REAL_ROUTE`（`native` 或 `openai-compat`）；真实模型产生费用，只做专项。
 - 检测到真实 provider 凭据时 trace 自动关闭，截图只留失败，避免请求体进证据。
 - config 的 `retries` 默认 1；flaky 必须修或打印出现次数，不得靠重试静默转绿。
@@ -163,15 +164,14 @@ uv run python -m xihe_agent.evaluation gate --report <a.json> --report <b.json> 
 
 ## 7. 门与执行者
 
-门清单唯一源是 `packages/xhkit/gates.registry.json`；门数、档位与 report-only 名单用 `xhkit gate list` 现查，不在本册抄写。
+门清单唯一源是 `mise.toml` 的 `[tasks.*]`；门数、档位与 report-only 名单用 `mise tasks` 现查，不在本册抄写。
 
 | 入口 | 语义 |
 |---|---|
-| `mise run test` | 串行聚合 ui → agent → cp → runtime:lib → xhkit → cli，任一失败即停 |
+| `mise run test` | 串行聚合 ui → agent → cp → runtime:lib → scripts → cli，任一失败即停 |
 | `mise run lint` | keep-going 聚合语言、scripts 与 secret 门 |
 | `mise run validate` | keep-going 跑全部门，test 不在其中 |
 | `mise run validate:full` | validate 加 ci 门、`test:runtime` 与 `test:integration` |
-| `node scripts/check-test-skips.mjs` | skip/fixme 基线棘轮，`only` 一律硬失败 |
 
 - 测试相关门以执行器输出为准：`check:types` 跑 `vue-tsc`、e2e 类型与 API 类型漂移，不等于 `mise run typecheck`。
 - 结构性失败或「什么都没扫到」是 exit 2，不是通过。
@@ -197,6 +197,6 @@ uv run python -m xihe_agent.evaluation gate --report <a.json> --report <b.json> 
 ## 9. 参考
 
 - `mise.toml` — 测试任务与聚合关系。
-- `packages/xhkit/gates.registry.json` — 门清单与执行器。
+- `scripts/gates/` — 各门的执行实现。
 - `packages/ui/e2e/README.md` — mock 车道、报告与公共桩。
 - `packages/agent/evaluation/README.md` — 数据集、gate 与 lane 边界。

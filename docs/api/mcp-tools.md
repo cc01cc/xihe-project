@@ -233,11 +233,10 @@ running** — start your own slot.
 ```pwsh
 cd A03-xihe
 $env:XIHE_STACK_ID = 'stack-2'                              # stack-1 may be someone's verify window
-node packages/xhkit/src/dev-stack.mts start --stack 2 --with-pg --timeout 900
-node packages/xhkit/src/dev-stack.mts status --stack 2 --json   # expect ok=true, verdict=fresh, runningCommit==HEAD
+mise run dev:cp                                             # start CP on the slot-derived port
+mise run dev                                                # or the full stack (pg + cp + agent + runtime + ui)
 # ... handshake against CP http://localhost:12641 (below) ...
-node packages/xhkit/src/dev-stack.mts stop --stack 2 --with-pg  # zero-residual teardown; volumes are kept
-node packages/xhkit/src/dev-stack.mts status --all --json       # expect no stack-2 listeners left
+mise run dev:stop                                           # stop this slot; volumes are kept
 ```
 
 **Source side** (names are the `async fn` after each `#[tool(...)]`):

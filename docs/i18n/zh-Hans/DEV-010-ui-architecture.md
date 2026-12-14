@@ -368,11 +368,11 @@ mise run lint
 cd packages/ui; pnpm run lint
 cd packages/ui; pnpm run typecheck
 mise run test:ui
-node packages/xhkit/src/cli.mts gate list
+mise tasks
 ```
 
 - 包级 lint 走 `pnpm run lint`（`lint-gates.mjs` keep-going 跑全部门），只覆盖 UI 包；仓根脚本走 `mise run lint:scripts`。
-- 门清单以 `xhkit gate list` 现查为准，本文不抄门名与门数。
+- 门清单以 `mise tasks` 现查为准，本文不抄门名与门数。
 - `typecheck` 与 `oxfmt` / `oxlint` 必须同批执行，不许先格式检查后补类型。
 
 ## 8. 实现陷阱与参考

@@ -1,7 +1,8 @@
 # Xihe API Inventory
 
 `spec/protocol/http/src/openapi.yaml` is the canonical HTTP contract.
-`docs/api/inventory.generated.md` is the complete generated route list.
+`docs/api/inventory.generated.md` is a frozen pre-retirement snapshot of the generated route list
+(its generator was retired with `packages/xhkit`); treat this narrative page as the live list.
 
 This page groups the current public and service surfaces with auth, caller and key contracts.
 Aliases that are not registered in OpenAPI or the controllers are not listed.

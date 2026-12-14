@@ -5,7 +5,7 @@
 ## 读法与路由
 
 - 本文件只放**跨模块硬规则与顶层路由**，单包细则一律下沉至对应子目录 `AGENTS.md` 与 `DEV-xxx`。
-- 冷启动顺序：本文 → 对应子目录 `AGENTS.md`（`packages/{ui,control-plane,agent,runtime,xhkit}/AGENTS.md`、`spec/AGENTS.md`、`docs/AGENTS.md`）。
+- 冷启动顺序：本文 → 对应子目录 `AGENTS.md`（`packages/{ui,control-plane,agent,runtime}/AGENTS.md`、`spec/AGENTS.md`、`docs/AGENTS.md`）。
 - `DEV-xxx` 正文在 `docs/i18n/zh-Hans/`（双语 `docs/i18n/en/`）；`spec/` 是目标契约，不等于已实现；`DEV-018` 是 Known Issues 与技术债入口。
 
 | 模块 / 目录 | 职责 | 语言 / 栈 | 局部指南 |
@@ -14,7 +14,8 @@
 | `packages/control-plane/` | 路由 + 认证 + MCP 反代 | Java / Spring Boot | `packages/control-plane/AGENTS.md` |
 | `packages/agent/` | LLM 编排 + 工具调用 + RAG | Python / LangChain | `packages/agent/AGENTS.md` |
 | `packages/runtime/` | 文件系统 + 沙盒 + 进程管理 | Rust / rmcp | `packages/runtime/AGENTS.md` |
-| `packages/xhkit/` | 门禁注册表 + 端口事实源 | TypeScript | `packages/xhkit/AGENTS.md` |
+| `packages/xihe-cli/` | CLI + host E2E 入口（`packages/xihe-cli/host.mts`） | TypeScript | `packages/xihe-cli/` 无独立 AGENTS.md，规则见本文 |
+| `scripts/` | 本机编排 + 门实现（`mise.toml` 是任务唯一入口） | TypeScript / PowerShell | `scripts/AGENTS.md` |
 
 - 精确版本以各包 manifest 与 toolchain 为准（不在此手写小版本号）；架构边界见 `DEV-001`（系统架构）与 `DEV-031`（沙盒后端）。
 
@@ -23,7 +24,7 @@
 - 安装/前置 → `DEV-002 §2`（`mise install` / `mise run setup`）；重置/清理见 `DEV-002 §4`（`mise run clean` 永久删除）。
 - 日常起服务用 `mise run dev`，脱机常驻才用 `dev:stack`；不直调 `stack-run.mjs` 期望服务常驻（租约见 `DEV-002 §3–§4.10`）。
 - **docker 冻结**：默认 `direct_attach`；`managed_import` 与 docker 工作区均 fail-closed；禁启 `dev:full`、`dev:backend`、Compose E2E 与 `image:workspace:build`。
-- 收尾跑 `mise run validate`（契约面必过 `check:openapi`）；门数与档位用 `xhkit gate list --json` 现查，门治理与端口事实源见 `packages/xhkit/AGENTS.md`。
+- 收尾跑 `mise run validate`（契约面必过 `check:openapi`）；门清单与档位以 `mise.toml` 的 `[tasks.*]` 为唯一真源（`mise tasks` 现查），端口事实源见 `scripts/lib/stack-ports.mts`。
 
 ## 跨模块硬规则
 

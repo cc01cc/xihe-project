@@ -5,8 +5,9 @@
  * cannot be read is fail-closed, never assumed green.
  *
  * Judged criteria:
- *   G-S0-1   `dev-stack status` verdict === 'healthy' (lease cold ≠ down; healthy already
- *            covers the service facts).
+ *   G-S0-1   stack health probe: CP `/actuator/health` answers ok (the former
+ *            `dev-stack status` verdict was retired with packages/xhkit, so the probe
+ *            covers the service facts directly).
  *   G-S0-2   `cpBuild.runningCommit === HEAD`; either side unreadable ⇒ fail-closed, since an
  *            unjudgeable fact is not a guess.
  *   G-S0-3   dirty-line count === EXPECT_DIRTY (default 0). A non-zero expectation needs an
@@ -210,15 +211,29 @@ function gitDirty(repoRoot, execImpl = execFileSync) {
 }
 
 function stackStatus(repoRoot, stack, spawnImpl = spawnSync) {
+    // `dev-stack.mts status` was retired with packages/xhkit. Real health has to be probed:
+    // the CP `/actuator/health` answer is the fact, not the presence of a facts file.
+    // Injected harnesses may return the legacy shape directly; keep that path intact.
     const result = spawnImpl(process.execPath,
-        [path.join(repoRoot, 'scripts/dev-stack.mts'), 'status', '--stack', String(stack), '--json'],
+        [path.join(repoRoot, 'scripts/stack-run.mts'), 'env-json', '--stack', String(stack)],
         { encoding: 'utf8', cwd: repoRoot, timeout: 120_000 });
     const stdout = result.stdout ?? '';
     const start = stdout.indexOf('{');
     const end = stdout.lastIndexOf('}');
     if (start === -1 || end <= start) return null;
     try {
-        return JSON.parse(stdout.slice(start, end + 1));
+        const facts = JSON.parse(stdout.slice(start, end + 1));
+        if (typeof facts.verdict === 'string' && facts.verdict !== '') return facts;
+        if (!facts.stackId) return null;
+        const cpPort = facts.ports?.cp ?? facts.env?.XIHE_CP_PORT;
+        if (!cpPort) return null;
+        const probe = spawnImpl(process.execPath, [
+            '-e',
+            `fetch('http://127.0.0.1:${cpPort}/actuator/health',{signal:AbortSignal.timeout(5000)})`
+            + `.then(r=>{process.exit(r.ok?0:1)}).catch(()=>process.exit(1))`,
+        ], { cwd: repoRoot, timeout: 20_000 });
+        if (probe?.status !== 0) return { verdict: 'down', cpBuild: { runningCommit: null } };
+        return { verdict: 'healthy', cpBuild: { runningCommit: facts.buildCommit ?? null } };
     } catch {
         return null;
     }
@@ -405,7 +420,7 @@ export async function main(argv = process.argv.slice(2), {
     }
     const status = stackStatus(repoRoot, options.stack, spawnImpl);
     if (status === null) {
-        stderr.write(`[window-s0] dev-stack status --stack ${options.stack} 读不出 JSON ⇒ fail-closed\n`);
+        stderr.write(`[window-s0] stack facts for --stack ${options.stack} unreadable ⇒ fail-closed\n`);
         return 2;
     }
 

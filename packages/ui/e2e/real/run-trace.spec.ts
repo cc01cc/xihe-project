@@ -97,7 +97,7 @@ test.describe("@host PLAN-0509 Run trace browser acceptance", () => {
 
     test.skip(
         (process.env.XIHE_E2E_LLM_MODE ?? "mock") !== "real",
-        "requires the real-provider host lane (node scripts/xihe.mjs test real)",
+        "requires the real-provider host lane (node packages/xihe-cli/bin.mjs test real <spec>)",
     );
     test.skip(
         !process.env.XIHE_E2E_REAL_XIAOMI_KEY,

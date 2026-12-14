@@ -19,7 +19,7 @@
 
 - `cargo build --locked` — 编译
 - `cargo test --locked` — 全部测试（lib + integration）
-- `cargo clippy --locked --all-targets -- -D warnings` — lint 门禁口径（`xhkit gate run lint:runtime` = fmt check + 本条）
+- `cargo clippy --locked --all-targets -- -D warnings` — lint 门禁口径（`mise run lint:runtime` = fmt check + 本条）
 - `cargo fmt` / `cargo fmt --check` — 格式化与格式校验
 
 ### Build output & target watermark

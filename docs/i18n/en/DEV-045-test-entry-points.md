@@ -24,7 +24,7 @@ Do not copy measured test counts, gate counts or route counts into this page.
 ```powershell
 mise run test
 mise run lint
-node packages/xhkit/src/cli.mts gate run check:types
+mise run check:types
 mise run validate
 ```
 
@@ -39,7 +39,7 @@ mise run validate
 The gate list and count come from the executor, never from prose:
 
 ```powershell
-node packages/xhkit/src/cli.mts gate list
+mise tasks          # or: grep '^\[tasks\.' mise.toml
 ```
 
 ## 2. Per-module entries
@@ -64,7 +64,7 @@ The compose E2E lane is frozen; do not use it for acceptance.
 
 ## 3. Gates and executors
 
-The authoritative gate registry is `packages/xhkit/gates.registry.json`.
+The authoritative gate registry is the `[tasks.*]` block in `mise.toml` (`mise tasks` lists it live).
 A gate is not delivered until it has an executor, an owner and a self-test.
 A script with no aggregate or explicit entry point is a true orphan.
 

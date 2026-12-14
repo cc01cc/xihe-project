@@ -226,7 +226,7 @@ export const HELP_GROUPS = Object.freeze([
     name: 'test',
     summary: 'Real-path E2E test runner',
     commands: Object.freeze([
-      cmd('test real', '<e2e/real/spec.spec.ts> [--route <native|openai-compat>]', 'Run one real-path E2E spec'),
+      cmd('test real', '<e2e/real/spec.spec.ts> [--route <native|openai-compat>]', 'Run one real-path E2E spec against an already-running stack (requires XIHE_E2E_REAL_* and a stack you own)'),
     ]),
   },
   {

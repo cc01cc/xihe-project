@@ -27,8 +27,7 @@ xihe/
 │   ├── control-plane-moonbit/ # MoonBit CP 研究轨
 │   ├── agent/             # Python + LangChain + uv
 │   ├── runtime/           # Rust + cargo
-│   ├── xhkit/             # dev/gate CLI 与平台脚本
-│   ├── xihe-cli/          # 操作员 CLI
+│   ├── xihe-cli/          # 操作员 CLI + host E2E 入口
 │   └── pkg/               # 打包启动器与安装器
 ├── spec/                  # 契约正文（OpenAPI、Problem Details）
 ├── docs/i18n/{zh-Hans,en}/ # 公开文档；编号见 DEV-030
@@ -47,7 +46,7 @@ mise run setup
 ```
 
 `.env*` 入库只放非敏感占位值；Docker 只用于 PostgreSQL，WSL2 只作 Docker 后端。
-单模块依赖用 `mise run setup:<模块>`；端口事实源是 `packages/xhkit/src/lib/stack-ports.mts`，`check:ports` 校验镜像副本。
+单模块依赖用 `mise run setup:<模块>`；端口事实源是 `scripts/lib/stack-ports.mts`，`check:ports` 校验镜像副本。
 
 ### 2.1 首跑建号与管理员种子
 
@@ -90,18 +89,19 @@ PostgreSQL 在 Docker；CP、Runtime、UI 原生并行，Agent 等 CP readiness 
 Runtime 的 `XIHE_WORKSPACE_HOST_ROOT` 是宿主存储基目录；`/ready` 不等待 Sandbox 物化。
 `health UP` 不等于跑的是最新代码：看 `dev:status` 的 `cpBuild.verdict`；`fresh` 可起，`stale`、`missing`、`dirty` 会先 `clean compile`，`unverified` 只提示。
 字段名是契约，用 `runningCommit` 与 `headCommit`。
-清理旧构建用 `node packages/xhkit/src/cli.mts dev cp-clean`，`--stack` 收目录名 `stack-1`，加 `--apply` 才删（默认 dry-run）。
+清理旧构建用 `node scripts/cp-build-clean.mts`，`--stack` 收目录名 `stack-1`，加 `--apply` 才删（默认 dry-run）。
 
-### 3.2 跨轮次存活：`dev:stack`
+### 3.2 跨轮次存活
+
+`mise run dev` 是前台任务，进程树随终端/agent 轮次结束被回收。要跨轮次存活，把四个服务各自作为可跟踪后台进程启动，状态与 pid 记录落在 `.xihe-stacks/<n>/`。
 
 ```powershell
-mise run dev:stack -- --stack 4 --with-pg
-node packages/xhkit/src/dev-stack.mts status --stack 4
-node packages/xhkit/src/dev-stack.mts stop --stack 4 --with-pg
+mise run dev --stack 4
+node scripts/stack-run.mts env-json --stack 4   # 本槽位的端口 / 库名 / host root
+mise run dev:stop                              # 停当前槽位记录的服务
 ```
 
-`start` 等四个 HTTP 服务 ready，失败退出 2 并指向 `.xihe-stacks/<n>/logs/*.err.log`；日志与 pid 都在 `.xihe-stacks/<n>/`，加 `--json` 得机器可读输出。
-`stop` 只杀 pid 记录的 wrapper 进程树；`--reset-db` 只 DROP 本栈 `xihe_<n>` 的 schema。
+ready 失败指向 `.xihe-stacks/<n>/logs/*.err.log`；`dev:stop` 只杀 pid 记录的进程树，不按端口盲杀。
 
 ### 3.3 多栈并行
 
@@ -170,22 +170,21 @@ verify 会真实调用模型，必须用隔离栈与测试 workspace，结束前
 
 `.xihe-stacks/<n>/lease.json` 记录栈归属；端口、进程、PG、心跳都对得上才算健康。
 
-| 入口 | 前台或后台 | 写 lease | 用途 |
-|---|---|---|---|
-| `mise run dev` | 前台 | 否 | 日常开发，随终端退出 |
-| `dev:stack` | detached | 是 | 跨 turn 存活，供 E2E 与并行工作 |
+| 入口 | 前台或后台 | 用途 |
+|---|---|---|
+| `mise run dev` | 前台 | 日常开发，随终端退出 |
+| `mise run dev` → 四服务分离后台启动 | detached | 跨 turn 存活，供 E2E 与并行工作 |
 
-- 退出码 0 健康或 `status --all` 无非健康栈；1 非健康、gc 有候选或 stop 有残留；2 参数或环境错误；`ok = factsOk && checks.allOk`，pid 死了、端口不监听、声明失配都阻止 healthy。
-- 心跳是最近一次事实全绿后刷新的时间；`version: 2` 严格等值，升级须同批迁移读取侧。
-- 起过 `mise run dev` 后报 `orphan` 用 `acquire --stack 1` 认领；别的 checkout 的活栈可能像 ghost，先确认归属再在拥有它的 checkout 执行 stop。
+- 前台 `mise run dev` 是唯一入口（`dev:start` 等子任务按服务起）；没有独立的 `dev:stack` 监督器（原 `packages/xhkit/src/dev-stack.mts` 已随 xhkit 退役）。
+- 起过 `mise run dev` 后残留的 pid 记录可用 `mise run dev:stop` 回收（只杀 pid 记录的进程树，不按端口盲杀）；别的 checkout 的活栈可能像 ghost，先确认归属再在拥有它的 checkout 执行 stop。
 
 ### 4.5 口令、重置与清理
 
 口令来源优先级：显式 OS env `XIHE_DEV_ADMIN_PASSWORD`（不持久化）→ `.local/dev/admin-password`（持久事实源）→ `.env` 链（只在没有持久文件时做首次种子）→ 生成 24 字节 base64url 并持久化。
-`dev-stack start` 在 spawn 前把值写进子进程环境（不进 argv），CP `DataSeeder` 在空库上种子 `admin@xihe.local`，ready 后复用 reset-admin 入口做 UPDATE；日志只打 `source`、`file`、`persisted`。
+`dev:start`/`dev:start:<service>` 在 spawn 前把值写进子进程环境（不进 argv），CP `DataSeeder` 在空库上种子 `admin@xihe.local`，ready 后复用 reset-admin 入口做 UPDATE；日志只打 `source`、`file`、`persisted`。
 裸起 CP 且设了种子开关但没有口令时，`DataSeeder` 生成任何通道都不披露的随机口令；必须用 `reset-admin` 设已知口令，账号行不存在时先种子建行再 reset。
 
-- `mise run dev:reset` 默认 dry-run；显式 `node packages/xhkit/src/cli.mts dev reset -Reset` 才先 `pg_dump` 备份再重建。
+- `mise run dev:reset` 默认 dry-run；显式 `pwsh -NoProfile -File scripts/dev-reset.ps1 -Reset` 才先 `pg_dump` 备份再重建。
 - `mise run clean` 永久删除 `logs/` 与各模块 `target/`、`dist/`、`coverage/`，不进回收站；执行前先停服务与构建。
 - 开发期数据可以丢弃：直接清库重建，不写回填脚本、不做双读双写、不留兼容分支；清库前声明目标栈与库身份。
 
@@ -195,12 +194,12 @@ verify 会真实调用模型，必须用隔离栈与测试 workspace，结束前
 mise run test
 mise run lint
 mise run validate
-node packages/xhkit/src/cli.mts gate list
+mise tasks        # 门清单（mise.toml 的 [tasks.*] 是唯一真源）
 ```
 
-- `test` 串行聚合 ui → agent → cp → runtime:lib → xhkit → cli，任一失败即停；`lint` 与 `validate` 是 keep-going 聚合器，test 放串行末段，任一段红都使整体非 0。
+- `test` 串行聚合 ui → agent → cp → runtime:lib → scripts → cli，任一失败即停；`lint` 与 `validate` 是 keep-going 聚合器，test 放串行末段，任一段红都使整体非 0。
 - 分层测试用 `mise run test:cp`、`test:agent`、`test:runtime:lib`、`test:integration`、`test:e2e:host:real`、`test:e2e:fixtures`，UI 用 `cd packages/ui; pnpm test:unit`；参数语义见 DEV-020。
-- 门清单唯一源是 `packages/xhkit/gates.registry.json`；门数、档位与 report-only 名单用 `gate list --json` 现查。
+- 门清单唯一源是 `mise.toml` 的 `[tasks.*]`；门数、档位与 report-only 名单用 `mise tasks` 现查。
 - 结构性失败或“什么都没扫到”是 exit 2，不是通过；基线只许缩小；紧急绕过必须参数化、默认 false、仅 hotfix、留审计。
 
 测试分层、断言纪律与 host E2E 参数由 DEV-020 所有；Compose E2E 车道已冻结。
@@ -213,7 +212,7 @@ node packages/xhkit/src/cli.mts gate list
 布局 `<root>/{main,stack-N,e2e}`，linked worktree 再加 `<root>/<worktree-dir>/`，避免两个 lane 在同一 stack id 上覆盖 exe。
 优先级 `CARGO_TARGET_DIR` → `XH_CARGO_TARGET_ROOT` → 工作区 `.tmp` 默认推导；相对路径或根目录不存在 fail-fast，shell export 压不过 `mise` 自己的环境。
 `.cargo/config.toml` 是生成物，不入库：`scripts/worktree-env.ps1`（工作区侧）写入与 wrapper 逐字节一致的 `target-dir`，否则裸 `cargo` 与 wrapper 分叉。
-mise 的 cargo 任务统一走 `packages/xhkit/src/gates/cargo-run.mts`（透传退出码、仅在设了根且未设 `CARGO_TARGET_DIR` 时注入 target）；`cargo fetch` 保持裸调用。
+mise 的 cargo 任务统一走 `scripts/gates/cargo-run.mts`（透传退出码、仅在设了根且未设 `CARGO_TARGET_DIR` 时注入 target）；`cargo fetch` 保持裸调用。
 每个 worktree 用独立 target；`mise run clean:runtime-sweep` 只清当前 `cargo metadata` 解析出的 target，阈值见脚本与 `mise.toml`。
 
 ### 6.2 模块独立版本
@@ -270,7 +269,7 @@ Agent 或 Runtime 不可达时该模块为 `null`，端点仍 200；它不含 `m
 ### 7.5 契约治理与新增端点
 
 - `spec/protocol/http/src/` 是 OpenAPI 源，`openapi.yaml` 是 bundle 产物；顺序是改 `src/` → `--bundle` → 代码 → 门，不手改 bundle。
-- `check:openapi` 校验结构、Problem Details 声明、Redocly lint 与 bundle 一致性；`check:types` 内含 `check-api-types-drift`。
+- `check:openapi` 校验结构、Problem Details 声明、Redocly lint 与 bundle 一致性；`check:types` 只跑 UI `vue-tsc`（原 `check-api-types-drift` 已随 `packages/xhkit` 退役，类型漂移现由 `RouteContractParityTest` 与人工面覆盖）。
 - `/v3/api-docs` 与 Swagger UI 只是调试产物（默认 `XIHE_SPRINGDOC_ENABLED=false`），不是契约；对账用 `RouteContractParityTest`。
 - 不保留 deprecated 别名、双活路由或兼容层；删改语义时同批更新 OpenAPI、UI、CLI、测试与文档。
 - 新增端点：kebab-case 路径与 tag → 先写 `src/` 契约再 `--bundle` → 两道门通过 → 错误响应挂 Problem Details → `inventory.md` 登记 → 同批更新 DEV 与 UI 四层。

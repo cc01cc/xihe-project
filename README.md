@@ -181,8 +181,8 @@ Versions are authoritative only in each package manifest:
 - `packages/ui/package.json`
 - `packages/agent/pyproject.toml`
 - `packages/control-plane/pom.xml`
-- `packages/control-plane-go/go.mod`
-- `packages/control-plane-moonbit/moon.mod`
+- `packages/control-plane-go/go.mod` (research track, not on the gate line)
+- `packages/control-plane-moonbit/moon.mod` (research track, not on the gate line)
 - `packages/runtime/Cargo.toml`
 
 This file does not copy version numbers; use the manifests. The toolchain pin is in `mise.toml` and `packages/runtime/rust-toolchain.toml`.
@@ -258,15 +258,15 @@ At closeout and milestones (L1/L2; note the trigger in the change description fi
 mise run validate             # closeout aggregate (lint, types, build, tests, fixtures)
 mise run validate:full        # validate + test:runtime + test:integration (no E2E)
 mise run test:e2e:fixtures    # e2e fixture self-tests; no stack, seconds
-mise run test:e2e:host        # host E2E; the dev stack may keep running; each round is isolated
+mise run test:e2e:host:real   # host E2E; the dev stack may keep running; each round is isolated
 ```
 
 The full gate command list, per-gate semantics, and current readings are not maintained
-here: see [DEV-002](docs/i18n/en/DEV-002-developer-guide.md) and
-`packages/xhkit/gates.registry.json` (the single source of truth for the gate list).
+here: see [DEV-002](docs/i18n/en/DEV-002-developer-guide.md) and the `[tasks.*]` entries in
+`mise.toml` (the single source of truth for the gate list; `mise tasks` lists them live).
 Test strategy: DEV-020/021/022.
 
-Cargo tasks in this repository run through `scripts/cargo-run.mjs`.
+Cargo tasks in this repository run through `scripts/gates/cargo-run.mts`.
 When `XH_CARGO_TARGET_ROOT` is set, builds land under that root instead of the H: volume.
 Bare `cargo` and the IDE still follow `.cargo/config.toml`; see DEV-046 §1.
 

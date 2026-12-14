@@ -82,7 +82,7 @@ tags:
 
 - **[Landed]** openapi.yaml is the single SSOT, maintained by hand; when code diverges, fix the code (F1).
 - **[Landed]** Runtime-native docs (/v3/api-docs, /openapi.json) are demoted to debug artifacts (F2).
-- **[Landed]** Four gates: check:openapi / check:openapi:lint / check:api-docs / check-api-types-drift (F3).
+- **[Landed]** Remaining gates: check:openapi (incl. redocly lint) / `RouteContractParityTest` (F3). `check:api-docs` and `check-api-types-drift` were retired 2026-12-13 with `packages/xhkit`; type drift is now covered by `RouteContractParityTest` plus the hand-maintained `docs/api/inventory.md`.
 - **[Industry guidance]** The new-endpoint checklist lands in this document's appendix (kebab path segments → openapi first → gates green → inventory registration → DEV number synced), turning A3's "same wave" from a slogan into steps.
 
 ## 10. Conflict list (**no self-decisions; ruled by the user**)

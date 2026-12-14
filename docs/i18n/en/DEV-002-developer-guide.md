@@ -152,7 +152,7 @@ mise install
 
 If the current shell hasn't executed `mise activate`, root tasks are recommended to use `mise run ...` format. `task` / `Taskfile.yml` have been removed; `mise run ...` is the only entry point.
 
-> **This repository runs from a single clone** — no parent ONE workspace required. Port defaults are **sourced from this repository** (`packages/xhkit/src/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
+> **This repository runs from a single clone** — no parent ONE workspace required. Port defaults are **sourced from this repository** (`scripts/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
 
 ```bash
 node --version  # v22+
@@ -296,7 +296,7 @@ JSONC supports comments and trailing commas; you can directly copy MCP configura
 
 - **`mise run dev` does not load `.env.dev` as application config**: the three directional service credentials
   and the per-stack operator credential are generated or read from `.xihe-stacks/<n>/secrets.env` by
-  `packages/xhkit/src/lib/stack-secrets.mts`, and each target receives only its own direction.
+  `scripts/lib/stack-secrets.mts`, and each target receives only its own direction.
   Explicit overrides must supply all four keys; partial overrides are refused, and the retired
   `XIHE_CP_API_TOKEN` is never read. For automation, launch each service as a tracked background process
   and probe readiness on ports 12631/12632/12633. Module auth and keys: see

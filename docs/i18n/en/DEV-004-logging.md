@@ -248,8 +248,8 @@ Chat SSE and streaming logs follow Appendix C canonical fields plus these compon
 ### 6.4 Leak Scan Gate
 
 ```bash
-node packages/xhkit/src/gates/scan-log-secrets.mts [path ...]   # default roots=logs/, only git-TRACKED files
-node packages/xhkit/src/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
+node scripts/gates/scan-log-secrets.mts [path ...]   # default roots=logs/, only git-TRACKED files
+node scripts/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
 ```
 
 Scans for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields. **Scan face**: only **git-tracked** `.log/.jsonl/.txt` files (via `git ls-files`); untracked files are skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones. **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`.
@@ -352,7 +352,7 @@ CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and
 
 ### 9.3 Double Redaction
 
-Application-side redaction (the existing RedactingWriter / RedactingLogstashEncoder / log_redact patcher) is the first boundary; the collector should add drop/rewrite rules as a second one. `node packages/xhkit/src/gates/scan-log-secrets.mts` is the final gate and covers channel and LogRecord JSON fields.
+Application-side redaction (the existing RedactingWriter / RedactingLogstashEncoder / log_redact patcher) is the first boundary; the collector should add drop/rewrite rules as a second one. `node scripts/gates/scan-log-secrets.mts` is the final gate and covers channel and LogRecord JSON fields.
 
 ## 10. Metrics Surface (Prometheus)
 

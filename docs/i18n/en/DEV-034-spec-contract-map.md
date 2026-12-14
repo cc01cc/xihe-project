@@ -90,7 +90,7 @@ A document that **freezes, field by field**, the six session events `token` / `t
 
 1. **Change the authority first, then one line here**: any contract surface added or renamed updates both in the same batch; touching one side guarantees drift.
 2. **No field-level content on this page**: only "coordinate + one line on what it covers". If you want a field table, that is the missing body (a new card), not the map.
-3. **Links must really exist**: confirm a file exists before linking it; `mise run lint:links` catches broken links (③'s mcp-tools.md is in progress, so this page names the path without an inline link).
+3. **Links must really exist**: confirm a file exists before linking it; `mise run lint:scripts` / `mise run validate` catch broken gate references (`lint:links` was retired with `packages/xhkit`).
 4. **Flip status when a gap closes**: the "Gap / In progress" markers in §1 are**todos**; when fixed, flip to "Complete" and add the link in the same batch — do not leave the map stale.
 5. **Do not casually add a fifth class**: adding one (e.g. a gRPC/WebSocket-only surface) requires first confirming it does not overlap the existing four.
 
@@ -118,7 +118,7 @@ Exemptions are **literal entries only; regex scanning is forbidden** (regex woul
 
 **Measured reading (2026-11-13, `develop 542217e1d`, `mvn test -Dtest=RouteContractParityTest`, window `VW-20261113-02`)**: `implemented=289 documented=347`; missing `total=5 framework=5 frozen-gap=0 unexpected=0`; extra `total=63 cross-service/kept-by-design=59 frozen-gap=0 planned=4 unexpected=0`; `param-name-exempt=0`. Both sides `unexpected=0`.
 
-**Superseded reading (do not cite)**: on 2026-11-11 `develop 5da8cc2dd` it was `implemented=219 documented=270`, extra `total=56`; the contract surface grew to**347** operations within two days (`docs/api/inventory.generated.md` self-report line) ⇒ citing the old numbers yields the false conclusion “77 gaps”. The committed evidence byte-identical to this window's output: `私有 evidence（未随仓库发布）`.
+**Superseded reading (do not cite)**: on 2026-11-11 `develop 5da8cc2dd` it was `implemented=219 documented=270`, extra `total=56`; the contract surface grew to**347** operations within two days (`docs/api/inventory.generated.md` self-report line — that generator was retired with `packages/xhkit`, so the file is a frozen snapshot) ⇒ citing the old numbers yields the false conclusion “77 gaps”. The committed evidence byte-identical to this window's output: `私有 evidence（未随仓库发布）`.
 
 ## 9. The four contract gates and their governance (moved down from `AGENTS.md` on 2026-11-15)
 
@@ -128,10 +128,10 @@ Exemptions are **literal entries only; regex scanning is forbidden** (regex woul
 
 | Axis | Gatekeeper | What it covers / what it does not |
 | --- | --- | --- |
-| Syntax + frozen slice | `check:openapi` (`xhkit gate run check:openapi`) | Syntax and frozen slice; oxfmt parses YAML, so duplicate keys are not reported |
+| Syntax + frozen slice | `check:openapi` (`mise run check:openapi`) | Syntax and frozen slice; oxfmt parses YAML, so duplicate keys are not reported |
 | contract ↔ code | `RouteContractParityTest` | the five reading classes between live `RequestMappingHandlerMapping` and the contract; exemption rules are in §8 |
-| Spec-level self-consistency (`$ref` resolvable / `operationId` unique / no unused) | `check:openapi:lint` (redocly, dev-only) | **starts as report-only**: it always exits 0 by default and blocks only with an explicit `--enforce` |
-| doc ↔ contract | `check:api-docs` (generator `--check`) | it only proves the generated artefact matches the contract, never that the semantics are right |
+| Spec-level self-consistency (`$ref` resolvable / `operationId` unique / no unused) | redocly lint (dev-only, inside `check:openapi`) | **report-only**: warns never block `validate` |
+| doc ↔ contract | ~~`check:api-docs`~~ (retired 2026-12-13 with `packages/xhkit`) | now only a frozen snapshot + the hand-maintained `docs/api/inventory.md`; no automated axis |
 
 **Every service-native document is demoted to a debugging/reconciliation artefact**: CP `/v3/api-docs` is off by default (only with `XIHE_SPRINGDOC_ENABLED=true` or under the dev/e2e/test profile);**measured, it reports 15 fewer routes than live mapping and does not include `/internal/**` at all**; the Agent's HTTP surface SSOT is likewise `spec/protocol/http/openapi.yaml` (§1 ①②), and its `/openapi.json` exists only for drift reconciliation.
 

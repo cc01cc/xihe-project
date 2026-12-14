@@ -1,7 +1,7 @@
 // timeout-exempt: single real-stack route smoke
 // lane: 视觉基线 lane（linux 侧维护）—— mock owner（`e2e/mock/screenshots.spec.ts`）持完整矩阵；
 // 本文件只保留最小冒烟，
-// 供 `config/e2e-batches.jsonc` 的 evidence 批次继续引用。
+// 本文件只保留最小冒烟（`config/e2e-batches.jsonc` 已随 xhkit l2 批量清单退役删除，勿再新增引用）。
 import { test, expect } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { LONG_TIMEOUT_MS } from "../timeouts";

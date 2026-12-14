@@ -386,12 +386,21 @@ function spawnRealRunner({
   stdout = process.stdout,
   stderr = process.stderr,
 }: any) {
-  const runnerPath = path.join(projectRoot, 'scripts/e2e-host.mts');
-  const runnerEnv = { ...env, XIHE_E2E_LLM_MODE: 'real' };
-  const args = [runnerPath, '--llm-mode=real', '--retries=0', spec];
+  // The xhkit `e2e-host.mts` runner was retired (2026-12-13). The surviving entry is Playwright
+  // against an already-running isolated stack, so this command now requires the caller to own
+  // the stack and passes the external-server flags through.
+  const uiDir = path.join(projectRoot, 'packages', 'ui');
+  const runnerEnv = {
+    ...env,
+    XIHE_E2E_LLM_MODE: 'real',
+    XIHE_E2E_PROFILE: 'host',
+    XIHE_E2E_EXTERNAL_SERVER: '1',
+  };
+  const playwrightCli = path.join(uiDir, 'node_modules', '@playwright', 'test', 'cli.js');
+  const args = [playwrightCli, 'test', '--config', 'e2e/playwright.config.ts', '--retries=0', spec];
   return new Promise((resolve, reject) => {
     const child = spawnImpl(process.execPath, args, {
-      cwd: projectRoot,
+      cwd: uiDir,
       env: runnerEnv,
       stdio: ['inherit', 'pipe', 'pipe'],
       windowsHide: true,
@@ -409,7 +418,7 @@ function spawnRealRunner({
       process.removeListener('SIGINT', onInterrupt);
       if (signal) reject(new CliError('REAL_RUNNER_INTERRUPTED', `Host runner stopped by ${signal}.`));
       else if (code !== 0) reject(new CliError('REAL_TEST_FAILED', `Host runner failed with exit ${code ?? 'unknown'}; it was not automatically rerun.`));
-      else resolve({ runner: 'e2e-host', spec, llmMode: 'real', playwrightRetries: 0 });
+      else resolve({ runner: 'playwright-external', spec, llmMode: 'real', playwrightRetries: 0 });
     });
   });
 }

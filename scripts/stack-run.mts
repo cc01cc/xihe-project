@@ -427,12 +427,11 @@ if (SERVING_TARGETS.includes(target) && outputIsCaptured()) {
       "        Consequence: the caller owns this process tree. When it returns (job/command ends),",
       "        the tree is reaped and the service exits SILENTLY — no log file on disk, while the",
       "        pid record / lease may still report it as up.",
-      "        Do this instead (managed: logs land in .xihe-stacks/<n>/logs/, status/stop work):",
-      "          node scripts/dev-stack.mts start --stack <n>",
-      "          mise run dev:stack",
+      "        Do this instead (managed: logs land in .xihe-stacks/<n>/logs/, read pid records there):",
+      "          mise run dev --stack <n>   (foreground agent turn reaps it; use a detached process for cross-turn)",
       "        Foreground debugging in a terminal is fine — a TTY is not captured.",
-      "        After-the-fact check: node scripts/dev-stack.mts status --all --json",
-      "        (see AGENTS.md \"长驻服务只能走 dev-stack\")",
+      "        After-the-fact check: node scripts/stack-run.mts env-json --stack <n>",
+      "        (see AGENTS.md \"日常起服务用 mise run dev\")",
     ].join("\n"),
   );
 }

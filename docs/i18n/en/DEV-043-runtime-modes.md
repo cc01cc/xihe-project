@@ -39,7 +39,7 @@ requires a password.
 `mise run dev` does not import configuration or create a provider connection by itself.
 Run `mise run dev:import-config` when that is needed.
 It does not treat `.env.dev` as application configuration.
-`packages/xhkit/src/lib/stack-secrets.mts` generates or reads the per-stack secrets and
+`scripts/lib/stack-secrets.mts` generates or reads the per-stack secrets and
 injects only the directional subset that each process consumes.
 An explicit override must provide all four keys; a partial override is refused.
 The retired `XIHE_CP_API_TOKEN` is never read.
@@ -67,8 +67,8 @@ Read `mise run dev:status` before restarting:
 | `dirty` | Treat as non-fresh |
 
 CP build output is isolated by stack and commit.
-Clean old slots with `node packages/xhkit/src/cli.mts dev cp-clean`; it is a dry run by
-default and needs `-- --apply` to delete.
+Clean old slots with `node scripts/cp-build-clean.mts`; it is a dry run by
+default and needs `--apply` to delete.
 When an E2E run reuses an external stack, the runner asserts that the CP build commit
 matches the expected commit and fails fast on a mismatch or unreadable build info.
 
@@ -77,35 +77,30 @@ Common daily commands:
 | Command | Purpose |
 |---|---|
 | `mise run xihe -- --help` | List the operator CLI |
-| `mise run dev:status` | Show build freshness and service health |
 | `mise run dev:import-config` | Import non-secret configuration explicitly |
 | `mise run dev:stop` | Stop PostgreSQL; stop native tasks with Ctrl+C first |
-| `node packages/xhkit/src/cli.mts dev watch` | Health supervision and restart |
+| `node scripts/dev-host-watch.mts` | Health supervision and restart |
 | `mise run dev:reset` | Dry run by default; a real reset backs up and rebuilds |
 | `mise run reset-admin` | Reset the dev administrator password |
 
-## 2. Detached full stack: `dev:stack`
+## 2. Detached full stack
 
 `mise run dev` is a foreground task; its process tree is reaped when the terminal or
 agent turn ends.
-For a stack that survives the turn, use the supervisor:
+For a stack that must survive the turn, start each service as a detached background
+process and rely on the pid records under `.xihe-stacks/<n>/`:
 
 ```powershell
-node packages/xhkit/src/dev-stack.mts start --stack 4 --with-pg
-mise run dev:stack -- --stack 4 --with-pg
-node packages/xhkit/src/dev-stack.mts status --stack 4
-node packages/xhkit/src/dev-stack.mts stop --stack 4
-node packages/xhkit/src/dev-stack.mts stop --stack 4 --with-pg
+mise run dev --stack 4                 # full stack (pg + cp + agent + runtime + ui)
+node scripts/stack-run.mts env-json --stack 4   # ports / db / host root for this slot
+mise run dev:stop                      # stops services recorded for the current slot
 ```
 
-- `start` waits for HTTP readiness and exits 2 on timeout, pointing at
-  `.xihe-stacks/<n>/logs/*.err.log`.
-- Logs and pid records live under `.xihe-stacks/<n>/`; `--json` gives machine-readable output.
+- Readiness failures point at `.xihe-stacks/<n>/logs/*.err.log`.
 - `stop` kills only process trees recorded in the pid file and never kills by port blindly.
 - Parallel worktrees must use different stacks because one stack owns one PostgreSQL
   database `xihe_<n>`.
-- `--next` is not supported for xihe; use `--stack`.
-- `start` resolves, persists and injects the dev administrator password itself, then
+- `mise run dev` resolves, persists and injects the dev administrator password, then
   upserts it into the database after all services are ready.
 
 ## 3. Single CP on H2
@@ -143,8 +138,8 @@ The 1263x values below are the stack-1 defaults.
 | stack-5..8 | 12700 / 12710 / 12730 / 12740 blocks | same block | same block | same block | same block |
 
 ```powershell
-mise run dev:stack -- --stack 2
-node packages/xhkit/src/stack-run.mts env-json --stack 2
+mise run dev --stack 2
+node scripts/stack-run.mts env-json --stack 2
 ```
 
 - stack-1 keeps the legacy roots (`.xihe-workspaces`, `logs`, `.xihe-state`);
@@ -156,9 +151,9 @@ node packages/xhkit/src/stack-run.mts env-json --stack 2
   Parallel development still uses the four resident module branches.
 - An unknown or unregistered stack id fails at startup and never falls back to stack-1.
 - `mise run dev:stop` and `mise run dev:reset` touch only the current stack.
-- Port defaults come from `packages/xhkit/src/lib/stack-ports.mts`; the ONE-side
+- Port defaults come from `scripts/lib/stack-ports.mts`; the ONE-side
   `scripts/ports.mjs` is only a mirror and must change in the same batch.
-  `node packages/xhkit/src/cli.mts gate run check:ports` verifies both sides and fails closed when the mirror is missing.
+  `mise run check:ports` verifies both sides and fails closed when the mirror is missing.
 - E2E uses its own build target and does not require stopping dev stacks.
 
 The cargo target family is documented in

@@ -6,7 +6,10 @@ lang: en
 sidebar_group: "Developer Guide"
 ---
 
-> 2026-12-13 slim refactor: xhkit's e2e lanes were removed; `xhkit e2e ...` commands below are historical — use `mise run test:e2e:host:real:real` for real-stack acceptance.
+> 2026-12-13 slim refactor: xhkit's e2e lanes were removed; `xhkit e2e ...` commands below are historical.
+> **2026-12-14**: `mise run test:e2e:host:real` used to spawn the retired `scripts/e2e-host.mts`; it now drives Playwright directly
+> against a stack you already own (sets `XIHE_E2E_PROFILE=host` + `XIHE_E2E_EXTERNAL_SERVER=1`, retries 0). Bring the stack up with
+> `mise run dev` first, then `mise run test:e2e:host:real -- e2e/real/<spec>.spec.ts`.
 
 # DEV-020: E2E Test Strategy and Screenshot Plan
 
@@ -193,7 +196,7 @@ pnpm exec playwright test e2e/mock/<reviewed-spec>.spec.ts --config e2e/playwrig
 
 > **Host runner CLI semantics (2026-11-04)**:
 > ① `--batch=<name>` and positional spec paths are a **union** — every batch spec still runs and a positional path only appends; narrow with `--only=<full path|basename|unique substring>` (an ambiguous substring is refused with candidates instead of guessing);
-> ② a `--llm-mode` (or `XIHE_E2E_LLM_MODE`) that differs from the batch `llmMode` in `config/e2e-batches.jsonc` **refuses to start** (the declared lane must not be silently overridden); cross-lane debugging needs the explicit `--allow-llm-mode-override`;
+> ② a `--llm-mode` (or `XIHE_E2E_LLM_MODE`) that differs from the declared batch `llmMode` **refuses to start** (**historical**: the batch manifest `config/e2e-batches.jsonc` was retired with `packages/xhkit`; the current entry point is `mise run test:e2e:host:real`); cross-lane debugging needs the explicit `--allow-llm-mode-override`;
 > ③ `--retries` is Playwright's per-test retry, `XIHE_E2E_RETRY_ROUNDS` is a whole-run replay (with a DB reset between rounds); when both are set the total attempts = rounds × (1 + retries); evidence runs should use `--retries=0` plus `XIHE_E2E_RETRY_ROUNDS=1` so a retry cannot mask a real failure;
 > ④ pre-flight your arguments without booting anything: `xhkit e2e host --batch=<name> [--only=…] --check-cli`.
 > ⑤ phase-order self-check (no rebuild, no window, no stack): `xhkit e2e host --plan-only` — it runs the real `enter()` statements in `main()` and prints `declared` (plan) vs `executed` (actual order); a mismatch exits 1, and combining it with `XIHE_E2E_EXTERNAL_SERVER=1` is refused (see §3.1c).
@@ -377,9 +380,9 @@ Read priority (`scripts/lib/cp-jar-sidecar.mjs`, step 0 of the preflight artifac
 
 ### 3.6.2 Mock count-baseline maintenance semantics (model "C")
 
-`counts.expected` / `counts.skipped` in `packages/ui/e2e/mock-baseline.json` **follow the actual collected counts automatically** via `packages/xhkit/src/gates/check-mock-baseline.mts`; both numbers and that run's `sourceRun` come from the **same** `summarizeReport` result, so judging and writing can never cross runs.
+`counts.expected` / `counts.skipped` in `packages/ui/e2e/mock-baseline.json` were formerly auto-followed by `packages/xhkit/src/gates/check-mock-baseline.mts` (retired with xhkit); today they are updated by hand from the same `summarizeReport` result, so judging and writing must still never cross runs.
 
-- **Written by default**: with `failed=0`, one `node packages/xhkit/src/cli.mts gate run check:mock-baseline` (or a direct script run) rewrites the two counts to the report's actual values and records provenance in `sourceRun` (command + collection time + HEAD + `specs sha256` + the four counts). The collection time comes from the report's own `stats.startTime`, **not** from the moment the gate runs ⇒ running twice on the same run is byte-identical (idempotent).
+- **Written by hand today**: with `failed=0`, replay the mock shard report and copy the two counts plus its `sourceRun` provenance (command + collection time + HEAD + `specs sha256` + the four counts) into `mock-baseline.json` (the former auto-writer gate was retired with `packages/xhkit`). The collection time must come from the report's own `stats.startTime`, **not** from the moment you edit ⇒ editing twice on the same run stays byte-identical.
 - **Guard: with `failed≠0` nothing is written.** The default mode prints "count auto-follow **skipped**" and still fails on drift; `--write-baseline` exits **2** and lists every failed case (`file :: title`).
 - **Two flags**: `--no-write-baseline` = fall back to read-only comparison (a ruler that contradicts itself becomes a hard failure again, `E_MOCK_BASELINE_SELF_INCONSISTENT`); `--write-baseline` = write only, no comparison, exit 2 when `failed≠0`.
 - When the baseline disagrees with the current lane (the lane is still red) the gate **does not** touch it — the next clean full run follows automatically.

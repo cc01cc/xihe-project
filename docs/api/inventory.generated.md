@@ -1,7 +1,8 @@
 # Xihe API inventory（生成版）
 
-> **生成文件，请勿手改。** 由 `packages/xhkit/src/gates/gen-api-docs.mts` 从 `spec/protocol/http/openapi.yaml` 生成。
-> 重新生成：`mise run gen:api-docs` ｜ 校验是否落后：`mise run check:api-docs`（不一致 exit 1）。
+> **冻结快照，请勿手改。** 原生成器 `packages/xhkit/src/gates/gen-api-docs.mts` 已随 `packages/xhkit` 退役（2026-12-13）；
+> `mise run gen:api-docs` / `mise run check:api-docs` **均不存在**，本文件不再随契约自动更新。
+> 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）

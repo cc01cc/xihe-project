@@ -386,11 +386,13 @@ test('real test preflight refuses missing key without starting runner', async ()
 
 test('real test forwards explicit real mode and disables Playwright retries', async () => {
   let spawnArgs;
+  let hostSpawnsEnv;
   let stdout = '';
   const stdoutSink = { write: (chunk) => { stdout += chunk.toString(); return true; } };
   const stderrSink = { write: () => true };
   const spawnImpl = (_command, args, options) => {
     spawnArgs = args;
+    hostSpawnsEnv = options.env;
     assert.equal(options.env.XIHE_E2E_LLM_MODE, 'real');
     const child = new EventEmitter();
     child.stdout = new PassThrough();
@@ -412,8 +414,13 @@ test('real test forwards explicit real mode and disables Playwright retries', as
     stderr: stderrSink,
   });
   assert.equal(result.exitCode, 0);
-  assert.ok(spawnArgs.includes('--llm-mode=real'));
+  // The xhkit `e2e-host.mts` runner was retired; `test real` now drives Playwright directly
+  // against a stack the caller already owns, so the runner flags became external-server env.
+  assert.equal(spawnArgs.includes('--llm-mode=real'), false);
   assert.ok(spawnArgs.includes('--retries=0'));
+  assert.ok(spawnArgs.includes('e2e/real/real-tool-roundtrip.spec.ts'));
+  assert.equal(hostSpawnsEnv?.XIHE_E2E_PROFILE, 'host');
+  assert.equal(hostSpawnsEnv?.XIHE_E2E_EXTERNAL_SERVER, '1');
   assert.match(stdout, /Real test preflight: spec=e2e\/real\/real-tool-roundtrip\.spec\.ts route=openai-compat mode=real retries=0/);
   assert.equal(stdout.includes('test-provider-secret-value'), false);
 });

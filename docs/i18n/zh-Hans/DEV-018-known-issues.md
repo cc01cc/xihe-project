@@ -46,7 +46,7 @@ Vue Query 目前只覆盖组织成员域的组织单元清单（`orgUnitChoicesQ
 以下性质现在**没有机器看守**，只能靠评审或旁证发现；删掉对应脚本的理由是它们守的对象已消失或判据已被既有测试覆盖，不是为了省行数。
 
 - **门名单漂移**：`packages/ui/AGENTS.md` 点名的门与 `package.json` 的链命令不再有门校验（原 `check-gate-docs-sync` 删除）。
-  留存的旁证是 `packages/xhkit` 的 registry 会校验执行文件存在；门数与门名以 `xhkit gate list --json` 现查为准，改门必须同批改本文件。
+  留存的旁证是 `mise.toml` 的 `[tasks.*]` 与 `scripts/gates/` 下执行文件必须一一对应；门数与门名以 `mise tasks` 现查为准，改门必须同批改本文件。
 - **e2e 宿主目录名**：不再有静态扫描禁止手写 `e2e-ws-${Date.now()}`（原 `check-e2e-time-named-dirs` 删除）。
   现在是「唯一构造点 + 行为测试」模式：`e2e/real/helpers/workspace.ts` 的 `isolatedWorkspaceHostPath()` 是唯一出处，
   `e2e/fixtures/__tests__/workspace-host-path.test.mjs` 钉住 `e2e-ws-<ts>-<seq>-<nonce>` 形状；绕过 helper 手写名字只能靠评审拦住。

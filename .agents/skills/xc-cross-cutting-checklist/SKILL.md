@@ -80,7 +80,7 @@ API/SSE/事件 schema 任何变更都必须同时在四层落地，缺一处就�
 - [ ] `spec/protocol/http/src/` → `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 同步更新；新增 schema 用 camelCase + `code/requestId` 字段。
 - [ ] **契约文件机器校验**：运行 `mise run check:openapi`（含 Redocly errors-only、bundle 一致性与 SSE schema 校验）与 `RouteContractParityTest`（两侧 `unexpected` 为 0）。
 - [ ] `e2e/evidence/PLAN-XXXX-evidence.{json,schema.json}` 与 PLAN 命名一致；real run 必含 `requestId/runId/sessionId/state/decision`。
-- [ ] 真实 host E2E（`node packages/xhkit/src/cli.mts e2e host`）覆盖：成功、Provider 错误、UI action 触发、断线/重连、409、duplicate。
+- [ ] 真实 host E2E（`mise run test:e2e:host:real -- e2e/real/<spec>.spec.ts`）覆盖：成功、Provider 错误、UI action 触发、断线/重连、409、duplicate。
 - [ ] mock E2E 覆盖确定性错误分支，**不可替代** real。
 - [ ] **跨层契约消费者枚举按「全部调用点」grep，禁止带语言 glob 过滤（2026-10-28 PLAN-0565 实证）**：改共享 wire 字段（如 login body 键名）时，首轮 sweep 用 `-g "*.mjs" -g "*.py" -g
   "*.rs" -g "*.ts"` 漏掉 `*.java`——MockMvc 共享登录 helper 7 处与迁移测试裸 SQL fixture 5 处拖到全量 L2 才暴露（23F+42E）。修正：以端点字符串（如 `auth/login`）+ 实体/表名（如 `INSERT

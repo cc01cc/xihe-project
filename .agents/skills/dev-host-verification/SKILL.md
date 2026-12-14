@@ -16,7 +16,7 @@ description: Xihe host栈验证:mise run dev就绪探测,host/MXC与Playwright�
 | 挂载 | `cargo test --test m1b_mount_test -- --nocapture` | `sentinel` host/container content and writability agree |
 | 隔离 | `cargo test --test m1c_strict_test -- --nocapture` | Strict `network none` and both probes pass |
 | 端到端 | `POST /internal/v1/runtime/workspaces` → `docker ps` → 读 `.xihe-sentinel` → 删 | Runtime、Sandbox 与 `XIHE_WORKSPACE_HOST_ROOT` 同拓扑 |
-| 真机 UI | `mise run test:e2e:host` or a named `@host` Playwright file | Browser evidence is reported separately from Compose and includes readiness/cleanup |
+| 真机 UI | `mise run test:e2e:host:real` or a named `@host` Playwright file | Browser evidence is reported separately from Compose and includes readiness/cleanup |
 
 ## Host Preconditions
 
@@ -38,9 +38,9 @@ Before running host-only tests:
 - WebUI 人机审查（fresh-review、空连接→DeepSeek→TO/@/19:00）：[webui-fresh-review](references/webui-fresh-review.md)。
 
 ```toml
-[tasks."test:e2e:host"]
-run = "node packages/xhkit/src/cli.mts e2e host"
-description = "Run host-only real E2E after Runtime readiness"
+[tasks."test:e2e:host:real"]
+run = "node packages/xihe-cli/bin.mjs test real"
+description = "Run one real host E2E spec after Runtime readiness (requires XIHE_E2E_REAL_* env)"
 ```
 
 ```powershell
@@ -48,27 +48,27 @@ cargo test --lib
 cargo test --test m1b_mount_test -- --nocapture
 cargo test --test m1c_strict_test -- --nocapture
 mise run dev
-mise run test:e2e:host
+mise run test:e2e:host:real -- e2e/real/<spec>.spec.ts
 ```
 
 需 Docker Desktop 运行且 `xihe/workspace:latest` 已构建。Compose profile 不提供 Runtime-created Sandbox 所需的 Docker socket 和 host storage 映射，不能用 Compose 结果替代 host evidence。
 
 ## Cleanup and Evidence
 
-- `packages/xhkit/src/e2e-host.mts` 失败时必须保留 readiness、最近 hydrate/reconcile 和 Playwright 是否启动的结果。
-- 停止 host 栈使用 `pwsh -File packages/xhkit/src/dev-host.ps1 -Stop`；它可以移除 Sandbox 容器，但必须保留 `XIHE_WORKSPACE_HOST_ROOT` 下的文件。
+- `mise run dev:stop`（`scripts/dev-host.ps1 -Stop`）失败时必须保留 readiness、最近 hydrate/reconcile 和 Playwright 是否启动的结果。
+- 停止 host 栈使用 `mise run dev:stop`（`pwsh -File scripts/dev-host.ps1 -Stop`）；它可以移除 Sandbox 容器，但必须保留 `XIHE_WORKSPACE_HOST_ROOT` 下的文件。
 - 不要清空日常数据库或删除 host workspace 作为隐式测试前置。若需要重置，先创建隔离 DB/volume 或获得明确的数据处置确认。
 - 截图 baseline、actual/diff、trace 和日志分别记录来源；baseline 通过不等于人工 UI 审查通过。
 
 ## Persistent 栈窄用例跑法（2026-09-13 实证）
 
-1. `node packages/xhkit/src/e2e-host.mts --persistent --llm-mode=<mode>` 起栈；状态在 `.tmp/e2e-host/persistent-stack.json`（ui/cp/agent/runtime 端口与 pid）。
+1. `mise run dev` 起栈（`.xihe-stacks/<n>/` 状态，后台常驻见 `AGENTS.md` 的 dev-stack 口径）；或直接在终端前台起四个服务，状态在 `.xihe-stacks/<n>/`。
 2. 窄跑 Playwright：**必须带 `--config`**（只传 spec 路径会因无 baseURL 报 `Cannot navigate to invalid URL`）：
    `npx playwright test --config e2e/playwright.config.ts e2e/real/<spec>.ts`
    env：`XIHE_E2E_PROFILE=host`、`XIHE_E2E_EXTERNAL_SERVER=1`、`XIHE_UI_PORT`、`XIHE_CP_PORT`、`XIHE_E2E_LLM_MODE`、`XIHE_E2E_BROWSER_CHANNEL=chrome-beta`。
 3. 冒烟脚本复用账号：首跑 `SMOKE_REGISTER_EMAIL=<email>`，后续用 `SMOKE_EMAIL=<email>`（Agent 单 workspace 绑定，换 workspace 会被拒）；fake LLM 模式对内容标记有要求（如 `XIHE-E2E-WRITE
    <path> <content>`）。
-4. 收尾 `node packages/xhkit/src/e2e-host.mts --teardown`；三跳结果在 `logs/{agent,cp}.log`（JSONL，按 `toolCallId` 过滤）。
+4. 收尾 `mise run dev:stop`；三跳结果在 `logs/{agent,cp}.log`（JSONL，按 `toolCallId` 过滤）。
 
 ## 探针代码的 lint 规则夹逼（2026-11-15 实证）
 

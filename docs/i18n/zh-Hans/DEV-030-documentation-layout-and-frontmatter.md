@@ -183,6 +183,6 @@ P1/P2 收敛：链路→路径、读面/写面→读取/写入接口、兜底→
 验证入口：
 
 - `check:openapi` 管结构 lint、bundle 对账与 SSE 同步；`RouteContractParityTest` 对 live 路由与契约，两侧 `unexpected` 必须为 0。
-- `check:migrations` 管迁移编号与不可变；聚合入口 `mise run validate`，门清单与档位以 `xhkit gate list --json` 现查。
+- `check:migrations` 管迁移编号与不可变；聚合入口 `mise run validate`，门清单与档位以 `mise tasks` 现查。
 
 原生 `/v3/api-docs`、`/openapi.json` 只用于调试，不是 SSOT；破坏性变更同批更新消费者，不留 deprecated 别名。

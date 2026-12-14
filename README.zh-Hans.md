@@ -152,8 +152,8 @@ Go 与 MoonBit 的 Control Plane 实现是仍在推进中的部分研究轨，�
 | 开发工具 | 构建与本地编排 | Node.js、pnpm、Maven、uv、mise、Docker |
 
 具体版本只以各包 manifest 为准：`packages/ui/package.json`、`packages/agent/pyproject.toml`、
-`packages/control-plane/pom.xml`、`packages/control-plane-go/go.mod`、
-`packages/control-plane-moonbit/moon.mod`、`packages/runtime/Cargo.toml`；本文件不抄版本号（历史多次漂在这里）。
+`packages/control-plane/pom.xml`、`packages/control-plane-go/go.mod`（研究轨，不在门线）、
+`packages/control-plane-moonbit/moon.mod`（研究轨，不在门线）、`packages/runtime/Cargo.toml`；本文件不抄版本号（历史多次漂在这里）。
 固定工具链见 `mise.toml` 与 `packages/runtime/rust-toolchain.toml`。
 
 ## 4. 功能状态
@@ -187,14 +187,14 @@ mise run test:ui:changed      # 按 git diff 选跑相关 UI 单测
 mise run validate             # 收尾聚合门（lint、类型、构建、测试与夹具自测）
 mise run validate:full        # validate + test:runtime + test:integration（不含 E2E）
 mise run test:e2e:fixtures    # e2e 夹具自测（fake LLM 链式状态机；不起栈、秒级）
-mise run test:e2e:host        # Host E2E：不要求停 dev 栈；每轮自举隔离环境
+mise run test:e2e:host:real   # Host E2E：不要求停 dev 栈；每轮自举隔离环境
 ```
 
 全部门禁命令、逐门语义与当前读数不在本文件维护：见 [DEV-002](docs/i18n/zh-Hans/DEV-002-developer-guide.md)
-与 `packages/xhkit/gates.registry.json`（门清单唯一真源）。
+与 `mise.toml` 的 `[tasks.*]`（门清单唯一真源，`mise tasks` 可现查）。
 测试策略见 DEV-020/021/022。
 
-本仓 cargo 任务经 `scripts/cargo-run.mjs` 调用：配了 `XH_CARGO_TARGET_ROOT` 时构建落该根，不占 H 盘；
+本仓 cargo 任务经 `scripts/gates/cargo-run.mts` 调用：配了 `XH_CARGO_TARGET_ROOT` 时构建落该根，不占 H 盘；
 未经 wrapper 的裸 `cargo` 与 IDE 仍按 `.cargo/config.toml`（见 DEV-046 §1）。
 
 ## 6. 文档

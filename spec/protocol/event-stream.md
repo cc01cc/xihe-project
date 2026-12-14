@@ -295,4 +295,4 @@ publisher 追加列是当前实际写入，消费方必须容忍额外字段。
 - 八个事件的 wire 与 payload 以本节为准；OpenAPI 冻结订阅管理、webhook ingress 与 Runtime ingress 的 HTTP 面。
 - Runtime ingress `POST /internal/v1/runtime/workspaces/{workspaceId}/events` 的
   `sourceEventId` 在 `file_changed` 时必填；202 响应的 `eventId` 是 durable fact id。
-- `docs/api/inventory.generated.md` 由 OpenAPI 生成；本节改动不直接改变 inventory。
+- `docs/api/inventory.generated.md` 是生成器退役前的冻结快照（原生成器随 `packages/xhkit` 退役）；本节改动不直接改变 inventory，live 清单以 `docs/api/inventory.md` 为准。

@@ -91,7 +91,7 @@ mainline release version.
    `cargo update -p xihe-runtime`), or `pnpm install --lockfile-only`.
 4. Add an entry under `[Unreleased]` in the root `CHANGELOG.md`.
    On release, move it to the version heading.
-5. Run `node packages/xhkit/src/gates/check-versions.mts`.
+5. Check the version parity by hand (the former `check-versions.mts` gate was retired with `packages/xhkit`); there is no current executor, so a version bump has to be verified manually across manifests.
 6. Restart the module and confirm Agent health, Runtime `/ready`
    `GET /api/v1/version` and Settings → Monitoring agree.
 7. Update affected doc references in the same batch; do not copy a drifting version
@@ -130,11 +130,7 @@ Put the body after a blank line.
 Suggested body sections: `Why:`, `What:`, `Verify:`, `Risk:`.
 Describe why and how it was verified; do not repeat the diff.
 
-Before merging a branch, validate its own history:
-
-```powershell
-node packages/xhkit/src/gates/check-commit-msg.mts --range develop..<branch> --enforce
-```
+Before merging a branch, review its own history by hand: the former `check-commit-msg.mts` gate was retired with `packages/xhkit` and has no current executor; the subject/body convention in the root `AGENTS.md` is enforced by review only.
 
 The gate only reads history on `develop`; over-wide or unreferenced commits inside a
 branch surface after the merge.

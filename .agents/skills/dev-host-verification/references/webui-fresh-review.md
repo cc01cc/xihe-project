@@ -24,20 +24,23 @@ New-Item -ItemType Directory -Force $evidence, "$evidence/shots", "$evidence/log
 
 git rev-parse HEAD | Tee-Object "$evidence/head.txt"
 git status --short | Tee-Object "$evidence/git-status.txt"
-node packages/xhkit/src/dev-stack.mts status --stack $stack --json |
-  Tee-Object "$evidence/status-before.json"
+node scripts/stack-run.mts env-json --stack $stack > "$evidence/status-before.json"
 ```
 
-记录 `HEAD`、`dirty`、`cpBuild.fresh/stale`、端口和当前槽位占用。
+记录 `HEAD`、`dirty`、端口和当前槽位占用（`env-json` 给出槽位派生的端口、库名与 workspace root）。
 工作树 dirty 时，结论只能写“该工作树”，不能写成 HEAD 验收。
 
 ## 2. 起全新栈
 
-`--fresh-review` 隐含 `--with-pg` 与 `--reset-db`；只重置本槽位数据库，并隔离旧 dataRoot。
+> `--fresh-review`（`packages/xhkit/src/dev-stack.mts start`）已随 `packages/xhkit` 退役删除。
+> 现在用 `mise run dev:reset`（`scripts/dev-reset.ps1`，带 pg_dump 备份与 dry-run 预演）+ `mise run dev` 组合出全新栈。
 
 ```powershell
-node packages/xhkit/src/dev-stack.mts start --stack $stack --fresh-review --json *>
-  "$evidence/start.log"
+# 1) 预演（默认只读），再真正重置本槽位数据库（脚本自带备份到 $env:TEMP\xihe-dev-reset）
+pwsh -NoProfile -File scripts/dev-reset.ps1 -DryRun
+pwsh -NoProfile -File scripts/dev-reset.ps1 -Reset
+# 2) 起栈，日志落 .xihe-stacks/<n>/logs/
+mise run dev *> "$evidence/start.log"
 $startCode = $LASTEXITCODE
 Get-Content "$evidence/start.log" -Tail 80
 if ($startCode -ne 0) { throw "fresh-review RED: do not review this stack" }
@@ -45,11 +48,10 @@ if ($startCode -ne 0) { throw "fresh-review RED: do not review this stack" }
 
 判定：
 
-- `start.log` 必须出现 `schema public recreated ... public tables=0`，证明 DB 真的重置。
-- 必须出现 `quarantined workspaces` / `quarantined state`，以及 quarantine 的恢复路径。
-- 四服务 `ready=true`；任一端口被外人占用时命令应拒绝，不要绕过。
-- `freshReview.verification` 失败时进程退出码为 2；失败栈不能用于审查。
-- 旧栈仍被占用时，先确认归属；不要用 `--fresh-review` 抢占别人的运行槽位。
+- `dev-reset` 输出必须出现 `database_backup_created`（含 `backupPath` 与 `bytes`），证明确实在重置前做了备份。
+- 出现 `dev_reset_finished outcome=ok`（含 `removedContainers`），证明重置与沙箱容器清理完成。
+- `start.log` 里四服务 `ready=true`；任一端口被外人占用时拒绝起栈，不要绕过。
+- 旧栈仍被占用时，先确认归属；不要在别人正在用的槽位上跑 `dev:reset`。
 
 槽位端口以 `stack-ports.mts` 为准；`stack-7` 为：
 
@@ -65,7 +67,7 @@ if ($startCode -ne 0) { throw "fresh-review RED: do not review this stack" }
 
 ## 3. 默认数据验收（先于 UI）
 
-`start --fresh-review` 的机器门现在检查完整默认数据：
+`mise run dev` 起栈后的机器门检查完整默认数据（原 `start --fresh-review` 的 `freshReview.verification` 已随 xhkit 退役；现在须手工核对）：
 `agentPrincipals=7`、`seededAgents=3`、`guardPrincipals=4`、`guardOrgMembers=4`、
 `workspaceAgents=7`、`defaultWorkspaceAgents=7`、`guardWorkspaceAgents=4`，
 并要求所有 `providerConnections` 的 `credential_id is null`。
@@ -120,8 +122,7 @@ docker exec $pg psql -U xihe -d xihe_7 -tAc $sql |
 | `guardWorkspaceAgents` | 4 | guard 必须作为默认成员进入工作区 |
 
 任一读数不符时停在启动阶段，不要进入 UI。
-当前 owner：guard 放置与默认 roster 在 CP first-run seed；机器门判据在
-`packages/xhkit/src/lib/fresh-review-stack.mts`。
+当前 owner：guard 放置与默认 roster 在 CP first-run seed；原机器门判据（`packages/xhkit/src/lib/fresh-review-stack.mts`）已随 xhkit 退役，改为按上表手工 SQL 核对。
 
 ## 4. 登录与空连接阶段
 
@@ -143,7 +144,7 @@ docker exec $pg psql -U xihe -d xihe_7 -tAc $sql |
 修复循环：
 
 - 不在运行中的栈上热改产品代码。
-- 修复 owner 改代码并补定向测试后，停栈、重新 `start --fresh-review`，从空连接阶段重走。
+- 修复 owner 改代码并补定向测试后，停栈、`mise run dev:reset` + `mise run dev`，从空连接阶段重走。
 - 旧栈、旧截图、旧 HEAD 的结论不能带入新一轮。
 
 ## 5. 配置 DeepSeek key
@@ -254,7 +255,7 @@ shots/<YYYYMMDD-HHmm>-<viewport>-<phase>-<slug>.png
 若必须停栈：
 
 ```powershell
-node packages/xhkit/src/dev-stack.mts stop --stack 7 --with-pg
+mise run dev:stop
 ```
 
-`stop` 不删除 PostgreSQL volume；quarantine 目录也不删除，恢复命令以 `start.log` 为准。
+`dev:stop`（`scripts/dev-host.ps1 -Stop`）不删除 PostgreSQL volume；`dev:reset` 的备份目录也不删除，恢复路径以 `dev-reset` 输出的 `backupPath` 为准。

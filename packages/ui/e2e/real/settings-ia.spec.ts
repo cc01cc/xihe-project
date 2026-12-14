@@ -73,4 +73,4 @@ test("@host PLAN-0752 V10 settings pages render without the workspace sidebar", 
 
 // 纯移动布局断言由 mock 车道持有
 // （`settings-ia` / `settings-ui-contract`）。
-// 本文件保留真栈 health smoke，供 `config/w3-keypath.txt` 继续引用。
+// 本文件保留真栈 health smoke（`config/w3-keypath.txt` 已随 W3 关键路径清单退役删除，勿再新增引用）。

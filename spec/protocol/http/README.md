@@ -10,7 +10,7 @@
 - `openapi.yaml`：HTTP route、请求/响应 schema、错误与鉴权声明。
 - `problem-details.schema.json`：RFC 9457 Problem Details 的 JSON Schema。
 - `docs/api/inventory.md`：人工维护的路由/调用方/错误语义清单。
-- `docs/api/inventory.generated.md`：由 `openapi.yaml` 生成，禁止手改。
+- `docs/api/inventory.generated.md`：由 `openapi.yaml` 生成的历史快照；生成门（`packages/xhkit/.../gen-api-docs.mts`）已随 xhkit 退役，**当前无重建入口，勿手改**。
 
 ## 边界
 
@@ -21,7 +21,6 @@
 
 ## 门禁
 
-- `check:openapi`：结构、冻结切片与 Problem Details。
-- `check:api-docs`：`docs/api/inventory.generated.md` 与契约逐字节一致。
-- `check:api-types-drift`：生成类型 provenance 与契约 SHA 对账。
+- `check:openapi`：结构、冻结切片与 Problem Details（`mise run check:openapi`）。
+- `check:api-docs` / `check:api-types-drift`：**已随 `packages/xhkit` 退役，当前无执行者**；`docs/api/inventory.generated.md` 冻结在退役前的快照，改契约时只更新 `docs/api/inventory.md` 叙述面。
 - `RouteContractParityTest`：live CP route 与本文档双向对账。

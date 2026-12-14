@@ -72,7 +72,7 @@ CP 的持久事实全部落在 PostgreSQL。读法只有一条：先按域看关
 
 ### 4.2 编号登记
 
-`node packages/xhkit/src/cli.mts gate run check:migrations` 核对迁移号与登记册：重号、登记册落后、新号未登记。
+`node scripts/gates/check-migration-numbers.mts`（`mise run check:migrations`）核对迁移号与登记册：重号、登记册落后、新号未登记。
 退出码 1 表示有 finding，2 表示判不了；2 不是绿。
 
 ### 4.3 覆盖与清单

@@ -123,14 +123,14 @@ missing connection reports `VERIFY_CONNECTION_MISSING`, both with actionable gui
 | `mise run dev` | Foreground | No | Daily development; dies with the terminal |
 | `dev:stack` | Detached | Yes | Survives the turn; E2E and parallel work |
 
-After a `mise run dev` session, `dev-stack status` may report `orphan` plus a dead pid.
-That is not a fault; run `node packages/xhkit/src/dev-stack.mts acquire --stack 1` to
-reclaim it.
+After a `mise run dev` session, a leftover pid record may point at a dead pid.
+That is not a fault; `mise run dev:stop` reclaims the recorded process trees for the
+current slot.
 
 `--stack` has two meanings:
 
-- `dev-stack.mts --stack 1` takes a stack number and writes `.xihe-stacks/1/`.
-- `scripts/cp-build-clean.mjs --stack stack-1` takes a directory name; passing `1`
+- `scripts/stack-run.mts --stack 1` takes a stack number and writes `.xihe-stacks/1/`.
+- `scripts/cp-build-clean.mts --stack stack-1` takes a directory name; passing `1`
   silently does nothing and exits 0.
 
 ### Lease contract
@@ -166,7 +166,7 @@ Source precedence, highest first:
 3. The `.env` chain, used only as the first seed when no persisted file exists.
 4. Generate 24 bytes of base64url and persist it.
 
-`dev-stack start` writes the value into the child environment before spawning anything
+`mise run dev` writes the value into the child environment before spawning anything
 so CP `DataSeeder` seeds `admin@xihe.local` with it on an empty database.
 After all services pass readiness, it reuses the reset-admin entry point for an UPDATE;
 `DataSeeder` creates but never updates.
