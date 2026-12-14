@@ -28,12 +28,12 @@ import type { Page } from "@playwright/test";
  *       而不是把 CLI 硬塞进 e2e 包 —— 两端各自演进，形状由这里单点定义。</li>
  * </ol>
  *
- * <p><b>编码形态是有坑的，别照抄直觉</b>（`src/stores/settings.ts:21-56` 为权威）：</p>
+ * <p><b>编码形态是有坑的，别照抄直觉</b>（`src/stores/settings.ts:29-42` 为权威）：</p>
  *
  * <ul>
- *   <li>`xihe-theme` / `xihe-language`：**规范形态是裸值**（`dark` 而非 `"dark"`）。
- *       `parseStoredTheme` 也能读 JSON 引号形态，并在 boot 时迁回裸值；本模块一律写裸值，
- *       避免「同一件事两种形态」。</li>
+ *   <li>`xihe-theme` / `xihe-language`：**唯一合法形态是裸值**（`dark` 而非 `"dark"`）。
+ *       读侧只做白名单校验（`sanitizeStoredTheme` / `normalizeLocale`），认不出的形态回落默认；
+ *       本模块一律写裸值，避免「同一件事两种形态」。</li>
  *   <li>`xihe-user` / `xihe-workspace`：**JSON**（对象序列化）。</li>
  *   <li>`xihe-workspace` 有**两个存储位置**：`sessionStorage` 是逐 tab 权威值，
  *       `localStorage` 是迁移来源。只写 localStorage 时页面仍会走迁移/回退分支。</li>

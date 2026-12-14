@@ -1,20 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { nextTick } from "vue";
 import { useTheme } from "../useTheme";
-import {
-    THEME_STORAGE_KEY,
-    migrateLegacyThemeValue,
-    parseStoredTheme,
-    themeStorage,
-} from "../../stores/settings";
+import { THEME_STORAGE_KEY, themeStorage } from "../../stores/settings";
 
 /**
  * 明暗持久化（回归判据）。
  *
- * 断言的是 `localStorage.getItem("xihe-theme") === "dark"`（**裸值**）——
- * 把裸值当契约时，`index.html` 的预涂脚本按 JSON 解析，于是
- * "点了深色、刷新回浅色"测不出来。契约是：**磁盘上只允许 JSON**
- * （`"dark"` / `"light"` / `"system"` 三种字面量），并有负断言钉住。
+ * 契约是**磁盘上只允许裸值**（`dark` / `light` / `system` 三种字面量），
+ * 并有负断言钉住 —— 出现 JSON 引号形态（`"dark"`）就是回归。
  */
 
 const readRaw = () => localStorage.getItem(THEME_STORAGE_KEY);
@@ -110,52 +103,5 @@ describe("useTheme：持久化契约", () => {
         // 关键判据是**形态**（裸值），不是"有没有写"。
         expect(readRaw()).toBe("system");
         expect(readRaw()?.startsWith('"')).toBe(false);
-    });
-});
-
-describe("旧值兼容（读取时归一化）", () => {
-    it("parseStoredTheme 同时接受 JSON 与裸值，其余返回 null", () => {
-        expect(parseStoredTheme('"dark"')).toBe("dark");
-        expect(parseStoredTheme("dark")).toBe("dark");
-        expect(parseStoredTheme("light")).toBe("light");
-        expect(parseStoredTheme('"system"')).toBe("system");
-        expect(parseStoredTheme("nonsense")).toBeNull();
-        expect(parseStoredTheme("{}")).toBeNull();
-        expect(parseStoredTheme(null)).toBeNull();
-    });
-
-    it("JSON 引号形态被就地改写成裸值（一次性迁移，不是每次启动都猜）", () => {
-        localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify("dark"));
-
-        const result = migrateLegacyThemeValue();
-
-        expect(result).toEqual({ status: "migrated", value: "dark" });
-        expect(readRaw()).toBe("dark");
-        // 第二次跑已是规范形态（幂等）
-        expect(migrateLegacyThemeValue()).toEqual({ status: "clean", value: "dark" });
-    });
-
-    it("无法识别的值被丢弃，不留垃圾", () => {
-        localStorage.setItem(THEME_STORAGE_KEY, '{"theme":"dark"}');
-        expect(migrateLegacyThemeValue()).toEqual({ status: "dropped", value: null });
-        expect(readRaw()).toBeNull();
-    });
-
-    it("没有存过时保持 absent，不凭空造值", () => {
-        expect(migrateLegacyThemeValue()).toEqual({ status: "absent", value: null });
-        expect(readRaw()).toBeNull();
-    });
-
-    it("迁移后 useTheme 认这个值（旧用户不会卡在浅色）", async () => {
-        localStorage.setItem(THEME_STORAGE_KEY, "dark");
-        const migrated = migrateLegacyThemeValue();
-
-        themeStorage.value = migrated.value ?? "system";
-        document.documentElement.classList.remove("dark");
-        const { theme } = useTheme();
-        await nextTick();
-
-        expect(theme.value).toBe("dark");
-        expect(document.documentElement.className).toContain("dark");
     });
 });

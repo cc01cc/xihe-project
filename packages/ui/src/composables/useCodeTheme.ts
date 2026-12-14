@@ -112,16 +112,6 @@ export function isCodeFontPreference(value: unknown): value is CodeFontPreferenc
     return typeof value === "string" && (CODE_FONT_IDS as readonly string[]).includes(value);
 }
 
-/**
- * 三档存量值的一次性映射（不留双分支）。`light` / `dark` 分别落到 GitHub 浅/深，
- * 读到时立刻写回新值 ⇒ cmTheme 永远只认新集合。
- */
-const LEGACY_CODE_THEME_MAP: Record<string, CodeThemePreference> = {
-    follow: "follow",
-    light: "githubLight",
-    dark: "githubDark",
-};
-
 function storage(): Storage | null {
     try {
         return typeof localStorage === "undefined" ? null : localStorage;
@@ -136,11 +126,6 @@ export function readCodeThemePreference(): CodeThemePreference {
     if (!store) return DEFAULTS;
     try {
         const raw = store.getItem(CODE_THEME_STORAGE_KEY);
-        if (raw !== null && raw in LEGACY_CODE_THEME_MAP) {
-            const mapped = LEGACY_CODE_THEME_MAP[raw];
-            if (mapped !== raw) store.setItem(CODE_THEME_STORAGE_KEY, mapped);
-            return mapped;
-        }
         return isCodeThemePreference(raw) ? raw : DEFAULTS;
     } catch {
         return DEFAULTS;

@@ -5,7 +5,6 @@ import { useT } from "@/i18n/useT";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
 import {
-    GLOBAL_RAIL_STORAGE_KEY,
     GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
     GLOBAL_RAIL_OPEN_WIDTH_MAX,
     GLOBAL_RAIL_OPEN_WIDTH_MIN,
@@ -72,9 +71,6 @@ const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();
 
-/** 旧键：一次性迁移后清除，避免同一语义两个键并存。 */
-const LEGACY_RAIL_OPEN_KEY = "xihe-global-rail-open";
-
 /**
  * 状态引用由 `globalRailState` 的模块级单例提供，避免同一文档内出现
  * 两份 `useStorage`。 后全局条与工作台导航已解耦：这里只写全局条自身，
@@ -82,28 +78,6 @@ const LEGACY_RAIL_OPEN_KEY = "xihe-global-rail-open";
  *（3.5rem = 56px）决定。
  */
 const railState = useGlobalRailState();
-
-/**
- * 旧布尔键迁移：只在「没有新键且旧键为 true」时生效一次，随后清掉旧键。
- * 不清掉的话，用户下次收起再刷新会被旧键顶回去 —— 两个键写同一语义时，迟到的那份赢。
- */
-function migrateLegacyRailKey() {
-    try {
-        const storage = globalThis.localStorage;
-        if (!storage) return;
-        if (storage.getItem(GLOBAL_RAIL_STORAGE_KEY)) {
-            storage.removeItem(LEGACY_RAIL_OPEN_KEY);
-            return;
-        }
-        if (storage.getItem(LEGACY_RAIL_OPEN_KEY) === "true") {
-            railState.value = { ...railState.value, open: true };
-        }
-        storage.removeItem(LEGACY_RAIL_OPEN_KEY);
-    } catch {
-        // localStorage 被禁用（隐私模式）时保持默认折叠态：不影响导航可用性。
-    }
-}
-migrateLegacyRailKey();
 
 const railOpen = computed({
     get: () => railState.value.open,

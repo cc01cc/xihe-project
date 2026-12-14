@@ -300,8 +300,8 @@ describe("GlobalRail", () => {
         await flushPromises();
 
         expect(railState(wrapper)).toBe("expanded");
-        // 双态持久化口径随 （0126ef771，2026-11-13）改成状态对象 `xihe-global-rail`
-        // = `{ open, width }`；旧布尔键 `xihe-global-rail-open` 只作一次性迁移输入、随后清除。
+        // 双态持久化口径是状态对象 `xihe-global-rail` = `{ open, width }`；
+        // 不存在的旧布尔键绝不能被写出来（负断言钉住"不复活"）。
         expect(JSON.parse(localStorage.getItem("xihe-global-rail") ?? "{}").open).toBe(true);
         expect(localStorage.getItem("xihe-global-rail-open")).toBeNull();
         // 独立 key；绝不写全局布局键 xihe-layout-global。
@@ -310,8 +310,7 @@ describe("GlobalRail", () => {
 
     it("restores the persisted expanded state on the next mount", async () => {
         patchAuth();
-        // 同 口径：新键是 `{ open, width }`。种子必须写新键 —— 写旧布尔键时
-        // `useStorage` 会先落默认值、迁移逻辑随即因「新键已存在」放弃迁移 ⇒ 永远读不到。
+        // 口径：新键是 `{ open, width }`，种子只写新键（不存在旧布尔键的迁移路径）。
         localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 288 }));
         useGlobalRailState().value = { open: true, width: 288 };
         const wrapper = await mountRail();

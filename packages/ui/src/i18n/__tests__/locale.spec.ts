@@ -28,9 +28,9 @@ describe("i18n locale resolution (PLAN-0602)", () => {
         expect(normalizeLocale(null)).toBe("zh-Hans");
         expect(normalizeLocale(undefined)).toBe("zh-Hans");
         expect(normalizeLocale({ locale: "en-US" })).toBe("zh-Hans");
-        // Hand-written values may carry the JSON-quoted form; both shapes must resolve.
-        expect(normalizeLocale(JSON.stringify("en-US"))).toBe("en");
-        expect(normalizeLocale(JSON.stringify("zh-CN"))).toBe("zh-Hans");
+        // 落盘契约只有裸值：JSON 引号形态（`"en"`）不再被容忍，未知形态回落默认。
+        expect(normalizeLocale(JSON.stringify("en-US"))).toBe("zh-Hans");
+        expect(normalizeLocale('"en"')).toBe("zh-Hans");
     });
 
     it("applies the locale to vue-i18n and <html lang> together", () => {

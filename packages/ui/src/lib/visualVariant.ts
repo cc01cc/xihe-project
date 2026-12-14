@@ -8,9 +8,8 @@
  *   3. 无参数 / `?variant=b` / `default` / `off` / `none` → 不设属性 = 默认 B
  * A/C **仅用于对比与回归，非发布默认**；只经 URL 一次性生效，不再持久化。
  *
- * 持久化：本开关不持久化；键 `xihe-visual-variant` 在启动时**一律清除**
- * （`clearLegacyStoredVariant`）——不清就无法保证
- * "无参数 = B"。清除而不是映射：A/C 仍可从 URL 显式进入，映射会伪造一次用户选择。
+ * 持久化：本开关不持久化 —— 无参数即默认 B；A/C 只能由 `?variant=` 一次性进入，
+ * 不写也不读 localStorage（不映射旧值：映射会伪造一次用户选择）。
  *
  * 边界：A/C 只覆盖浅色（都用 `:not(.dark)` 限定），深色下开关无视觉效果；
  * 默认 B 的几何（密度/圆角/字号）对明暗同时生效，深色只换调色板（`.dark` 段）。
@@ -18,7 +17,6 @@
  * （dark/light/system 仍是唯一明暗入口）。
  */
 
-export const VISUAL_VARIANT_STORAGE_KEY = "xihe-visual-variant";
 export const VISUAL_VARIANT_ATTRIBUTE = "data-xh-variant";
 
 /** opt-in 覆盖集合（A/C）。B 是默认，不需要属性，因此不在这个集合里。 */
@@ -48,20 +46,6 @@ export function applyVisualVariant(variant: VisualVariant | null): void {
 }
 
 /**
- * 旧持久化键的一次性迁移：只删不读。
- * 旧值（`a`/`b`/`c`/…）在默认语义变化后都可能让界面停留在废弃外观上，
- * 因此不区分取值一律清除；A/C 仍可用 `?variant=` 显式进入。
- */
-function clearLegacyStoredVariant(): void {
-    try {
-        if (typeof localStorage === "undefined") return;
-        localStorage.removeItem(VISUAL_VARIANT_STORAGE_KEY);
-    } catch {
-        // Storage 访问可能抛（隐私模式/配额/策略）；迁移失败不影响本次渲染。
-    }
-}
-
-/**
  * 启动钩子：`main.ts` 在挂载前调用，保证首屏就是最终语言（无闪烁）。
  * 返回实际生效的覆盖（`null` = 默认 B），便于诊断日志/测试断言。
  */
@@ -69,6 +53,5 @@ export function initVisualVariant(): VisualVariant | null {
     const search = typeof location === "undefined" ? "" : location.search;
     const variant = resolveVisualVariant(search);
     applyVisualVariant(variant);
-    clearLegacyStoredVariant();
     return variant;
 }

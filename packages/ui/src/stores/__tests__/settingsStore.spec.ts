@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { nextTick } from "vue";
 import { setActivePinia, createPinia } from "pinia";
-import { useSettingsStore } from "../settings";
+import { sanitizeStoredTheme, useSettingsStore } from "../settings";
 import { DEFAULT_LOCALE, applyLocale } from "../../i18n/locale";
 import type { Locale } from "../../i18n/locales";
 import { i18n } from "../../i18n";
@@ -38,15 +38,16 @@ describe("useSettingsStore", () => {
         expect(document.documentElement.lang).toBe(otherLocale);
     });
 
-    it("tolerates the legacy JSON-quoted form and rewrites it to the raw form", async () => {
+    it("falls back and rewrites a JSON-quoted value instead of parsing it", async () => {
         localStorage.setItem("xihe-language", JSON.stringify(otherLocale));
         setActivePinia(createPinia());
         const store = useSettingsStore();
-        expect(store.language).toBe(otherLocale);
+        // 引号形态不是合法落盘形态：读侧不猜旧形态，直接回落默认并就地改写。
+        expect(store.language).toBe(DEFAULT_LOCALE);
 
-        expect(store.initLanguage()).toBe(otherLocale);
+        expect(store.initLanguage()).toBe(DEFAULT_LOCALE);
         await nextTick();
-        expect(persisted()).toBe(otherLocale);
+        expect(persisted()).toBe(DEFAULT_LOCALE);
     });
 
     it("switches i18n + <html lang> + localStorage in one call", async () => {
@@ -93,5 +94,22 @@ describe("useSettingsStore", () => {
         expect(persisted()).toBe(DEFAULT_LOCALE);
         expect(i18n.global.locale.value).toBe(DEFAULT_LOCALE);
         expect(document.documentElement.lang).toBe(DEFAULT_LOCALE);
+    });
+});
+
+describe("sanitizeStoredTheme（读侧白名单）", () => {
+    it("只认三种裸值，未知/引号形态一律回落默认", () => {
+        expect(sanitizeStoredTheme("dark")).toBe("dark");
+        expect(sanitizeStoredTheme("light")).toBe("light");
+        expect(sanitizeStoredTheme("system")).toBe("system");
+        // 引号形态不是合法落盘形态：不解析，回落默认（防"旧形态悄悄复活"）
+        expect(sanitizeStoredTheme('"dark"')).toBe("system");
+        expect(sanitizeStoredTheme(JSON.stringify("dark"))).toBe("system");
+        expect(sanitizeStoredTheme("bogus")).toBe("system");
+        expect(sanitizeStoredTheme("{}")).toBe("system");
+        expect(sanitizeStoredTheme("")).toBe("system");
+        expect(sanitizeStoredTheme(null)).toBe("system");
+        expect(sanitizeStoredTheme(undefined)).toBe("system");
+        expect(sanitizeStoredTheme({ theme: "dark" })).toBe("system");
     });
 });

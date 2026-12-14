@@ -18,19 +18,8 @@
             (function () {
                 try {
                     var value = localStorage.getItem("xihe-language") || "zh-Hans";
-                    // 与 normalizeLocale 的 stripJsonQuotes 同形：只认成对的双引号 JSON 字符串。
-                    if (
-                        value.length >= 2 &&
-                        value.charAt(0) === '"' &&
-                        value.charAt(value.length - 1) === '"'
-                    ) {
-                        try {
-                            var parsed = JSON.parse(value);
-                            if (typeof parsed === "string") {
-                                value = parsed;
-                            }
-                        } catch (e) {}
-                    }
+                    // 落盘契约只有裸值：不解析 JSON 引号形态；认不出的形态由下面的别名 switch
+                    // 统一回落 zh-Hans（与 src/i18n/locale.ts#normalizeLocale 同口径）。
                     var key = String(value).trim().toLowerCase().replace(/_/g, "-");
                     // task-707：别名表与 normalizeLocale 逐条对应（含默认回落），改一处必须改两处。
                     var lang;
@@ -56,13 +45,12 @@
             })();
             (function () {
                 try {
-                    // `task-65`：`xihe-theme` 的规范形态是**裸值**（`dark`），历史上有过 JSON 引号形态
-                    // （`"dark"`）。两种都要认 —— 只认一种就会出现"用户选了深色、刷新回浅色"。
+                    // `task-65`：`xihe-theme` 的落盘契约只有**裸值**（`dark` / `light` / `system`）。
+                    // 与 src/stores/settings.ts#sanitizeStoredTheme 同口径：读不到/认不出一律按 `system`；
+                    // 不解析 JSON 引号形态，也不抛错、不阻塞首屏。
                     var raw = localStorage.getItem("xihe-theme");
-                    var theme = raw === null ? "system" : raw;
-                    if (theme.charAt(0) === '"') {
-                        theme = JSON.parse(theme);
-                    }
+                    var theme =
+                        raw === "dark" || raw === "light" || raw === "system" ? raw : "system";
                     if (
                         theme === "dark" ||
                         (theme === "system" &&

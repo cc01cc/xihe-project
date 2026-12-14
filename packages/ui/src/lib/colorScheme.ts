@@ -14,22 +14,13 @@
  * 状态存在哪里：
  * - 生效面 = `<html data-xh-color="<scheme>">`（**恒被设置**，包括默认方案 —— 属性即当前值，
  *   便于 devtools 与 E2E 直接读，不再有"没有属性 = 默认"的隐式态）；
- * - 持久面 = localStorage `xihe-color-scheme`（读 5 值，写入时回写归一化后的值）；
+ * - 持久面 = localStorage `xihe-color-scheme`（**只存 5 值裸字符串**）；
  * - 明暗仍由 `useTheme` 的 `xihe-theme` 独占（`<html class="dark">`），本文件不读不写。
  *
- * 未知值归一化（**必须给明确映射，不许报错、不许停留在废弃外观**）：同一个键可能写入
- * `c1` / `c2` / `c2′` / `c3` 这类非方案值，它们对应的调色板文件不存在。映射规则：
- *
- * | 旧值 | 新值 | 说明 |
- * | --- | --- | --- |
- * | `c1` | `DEFAULT_COLOR_SCHEME` | 自有蓝灰板已下线，落当前默认方案 |
- * | `c2` / `c2′` / `c2p` | `DEFAULT_COLOR_SCHEME` | 旧默认色板，同样落当前默认 |
- * | `c3` | `DEFAULT_COLOR_SCHEME` | 自有弱灰板已下线 |
- * | `default` / `off` / `none` | `DEFAULT_COLOR_SCHEME` | 清除值 |
- * | 其他未知串 | `DEFAULT_COLOR_SCHEME` | 不抛错、不写日志噪音；下次写入即被归一 |
- *
- * 也就是说：**未知值不报错（用户看到的是当前默认方案，当前为 gray）**，且键会被就地改写为
- * 归一化后的值，第二次启动起走正常分支（不留"每次启动都迁移"的隐藏分支）。
+ * 读侧口径（与 `stores/settings.ts#sanitizeStoredTheme` 同族）：合法值（忽略大小写与首尾空白）
+ * 原样生效；其余 —— 历史候选值 `c1` / `c2` / `c2′` / `c3`、清除值 `default` / `off` / `none`、
+ * 其它未知串 —— 一律回落 {@link DEFAULT_COLOR_SCHEME}。不报错、不抛异常、
+ * **不迁移也不回写旧键**：未知值就是没选过。
  */
 
 export const COLOR_SCHEME_STORAGE_KEY = "xihe-color-scheme";
@@ -45,42 +36,17 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
  */
 export const DEFAULT_COLOR_SCHEME: ColorScheme = "gray";
 
-/** 历史清除值：等价于"没选过"，落默认。 */
-const CLEAR_VALUES = new Set(["default", "off", "none", ""]);
-
-/** 旧候选值 → 新方案（见文件头映射表）。 */
-const LEGACY_VALUES: Record<string, ColorScheme> = {
-    c1: DEFAULT_COLOR_SCHEME,
-    c2: DEFAULT_COLOR_SCHEME,
-    "c2′": DEFAULT_COLOR_SCHEME,
-    "c2'": DEFAULT_COLOR_SCHEME,
-    c2p: DEFAULT_COLOR_SCHEME,
-    c3: DEFAULT_COLOR_SCHEME,
-};
-
 export function isColorScheme(value: string | null | undefined): value is ColorScheme {
     return typeof value === "string" && (COLOR_SCHEMES as readonly string[]).includes(value);
 }
 
-export interface NormalizedColorScheme {
-    /** 归一化后真正生效的方案。 */
-    scheme: ColorScheme;
-    /** 触发归一化的原始串（`null` = 本来就合法或没存过）；供诊断/测试断言"确实迁移了"。 */
-    migratedFrom: string | null;
-}
-
 /**
  * 把任意持久化/URL 串归一化成 5 个方案之一。纯函数：不读全局、不写存储。
- * 规则见文件头映射表：合法值原样返回，旧候选值与未知串一律落默认并回报 `migratedFrom`。
+ * 合法值（忽略大小写与首尾空白）原样返回，其余一律回落 {@link DEFAULT_COLOR_SCHEME}。
  */
-export function normalizeColorScheme(raw: string | null | undefined): NormalizedColorScheme {
+export function normalizeColorScheme(raw: string | null | undefined): ColorScheme {
     const value = (raw ?? "").trim().toLowerCase();
-    if (isColorScheme(value)) return { scheme: value, migratedFrom: null };
-    if (CLEAR_VALUES.has(value)) {
-        return { scheme: DEFAULT_COLOR_SCHEME, migratedFrom: value === "" ? null : value };
-    }
-    // 未知串（含 `c1`/`c2`/`c3` 形态、其他默认名、大小写/空白变体）一律落默认，并标出归一化前的原值。
-    return { scheme: LEGACY_VALUES[value] ?? DEFAULT_COLOR_SCHEME, migratedFrom: raw ?? null };
+    return isColorScheme(value) ? value : DEFAULT_COLOR_SCHEME;
 }
 
 /**
@@ -90,7 +56,6 @@ export function normalizeColorScheme(raw: string | null | undefined): Normalized
  */
 export function resolveColorScheme(search: string): ColorScheme | null {
     const fromQuery = new URLSearchParams(search).get("color")?.trim().toLowerCase() ?? "";
-    if (CLEAR_VALUES.has(fromQuery)) return null;
     return isColorScheme(fromQuery) ? fromQuery : null;
 }
 
@@ -124,15 +89,15 @@ function writeStorage(scheme: ColorScheme): void {
 
 /** 读持久化方案（已归一化，但不回写、不投影 —— 纯读，便于测试）。 */
 export function getStoredColorScheme(): ColorScheme {
-    return normalizeColorScheme(readStorage()).scheme;
+    return normalizeColorScheme(readStorage());
 }
 
 /**
  * 用户在设置里选了方案：持久化 + 立即生效。返回归一化后的值（供调用方回显）。
- * 传非 5 值（含旧候选值）不会报错，按映射表归一后照常落库。
+ * 传非 5 值不会报错：未知值回落默认后照常落库（写侧只允许 5 值裸字符串）。
  */
 export function setStoredColorScheme(value: string): ColorScheme {
-    const { scheme } = normalizeColorScheme(value);
+    const scheme = normalizeColorScheme(value);
     writeStorage(scheme);
     applyColorScheme(scheme);
     return scheme;
@@ -141,7 +106,7 @@ export function setStoredColorScheme(value: string): ColorScheme {
 /**
  * 启动钩子：`main.ts` 在挂载前调用，保证首屏就是最终配色（无闪烁）。优先级：
  * 1. URL `?color=<5 值>`（一次性、不持久化）；
- * 2. localStorage（旧候选值就地归一 + 回写）；
+ * 2. localStorage（只认 5 值；未知值回落默认，**不回写**）；
  * 3. `DEFAULT_COLOR_SCHEME`。
  * 返回实际生效的方案，便于诊断日志与测试断言。
  */
@@ -153,10 +118,7 @@ export function initColorScheme(): ColorScheme {
         return fromQuery;
     }
 
-    const stored = readStorage();
-    const { scheme, migratedFrom } = normalizeColorScheme(stored);
+    const scheme = normalizeColorScheme(readStorage());
     applyColorScheme(scheme);
-    // 就地归一：旧键（c1/c2/c3/未知串）第一次启动就改写成 5 值之一，之后不再走迁移分支。
-    if (migratedFrom !== null) writeStorage(scheme);
     return scheme;
 }

@@ -43,30 +43,34 @@ describe("常量与默认值", () => {
     });
 });
 
-describe("normalizeColorScheme（旧键映射表）", () => {
-    it("合法值原样返回且不标记迁移", () => {
+describe("normalizeColorScheme（读侧白名单）", () => {
+    it("合法值原样返回（忽略大小写与首尾空白）", () => {
         for (const scheme of COLOR_SCHEMES) {
-            expect(normalizeColorScheme(scheme)).toEqual({ scheme, migratedFrom: null });
+            expect(normalizeColorScheme(scheme)).toBe(scheme);
         }
+        expect(normalizeColorScheme(" SLATE ")).toBe("slate");
     });
 
-    it("旧候选值 c1/c2/c2′/c2p/c3 一律映射到默认方案（不是报错、不是原样保留）", () => {
-        for (const legacy of ["c1", "c2", "c2′", "c2'", "c2p", "c3", "C1", " C3 "]) {
-            const result = normalizeColorScheme(legacy);
-            expect(result.scheme, `${legacy} 应落默认`).toBe(DEFAULT_COLOR_SCHEME);
-            expect(result.migratedFrom, `${legacy} 应标记为已迁移`).toBe(legacy);
+    it("历史候选值 / 清除值 / 未知串一律回落默认（不报错、不标记迁移）", () => {
+        for (const legacy of [
+            "c1",
+            "c2",
+            "c2′",
+            "c2'",
+            "c2p",
+            "c3",
+            "C1",
+            " C3 ",
+            "default",
+            "off",
+            "none",
+            "whatever",
+            "",
+        ]) {
+            expect(normalizeColorScheme(legacy), `${legacy} 应落默认`).toBe(DEFAULT_COLOR_SCHEME);
         }
-    });
-
-    it("历史清除值与未知串都落默认，不抛错", () => {
-        for (const value of ["default", "off", "none", "whatever", "  "]) {
-            const result = normalizeColorScheme(value);
-            expect(result.scheme).toBe(DEFAULT_COLOR_SCHEME);
-        }
-        expect(normalizeColorScheme(null)).toEqual({
-            scheme: DEFAULT_COLOR_SCHEME,
-            migratedFrom: null,
-        });
+        expect(normalizeColorScheme(null)).toBe(DEFAULT_COLOR_SCHEME);
+        expect(normalizeColorScheme(undefined)).toBe(DEFAULT_COLOR_SCHEME);
     });
 });
 
@@ -97,7 +101,7 @@ describe("applyColorScheme", () => {
     });
 });
 
-describe("initColorScheme（持久化反转 + 旧键就地归一）", () => {
+describe("initColorScheme（持久化读取 + 未知值回落）", () => {
     afterEach(clearEnv);
 
     it("没存过 ⇒ 默认方案生效，且属性被显式设置（不再有「无属性=默认」的隐式态）", () => {
@@ -116,14 +120,15 @@ describe("initColorScheme（持久化反转 + 旧键就地归一）", () => {
         expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe("stone");
     });
 
-    it("存了旧候选值 ⇒ 生效为默认，并把键就地改写成归一值（第二次启动不再走迁移分支）", () => {
+    it("存了旧候选值 ⇒ 生效为默认，且不回写旧键（读侧回落，不是迁移）", () => {
         for (const legacy of ["c1", "c2", "c3"]) {
             localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, legacy);
             expect(initColorScheme(), `残留 ${legacy} 不得生效`).toBe(DEFAULT_COLOR_SCHEME);
             expect(document.documentElement.getAttribute(COLOR_SCHEME_ATTRIBUTE)).toBe(
                 DEFAULT_COLOR_SCHEME,
             );
-            expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe(DEFAULT_COLOR_SCHEME);
+            // 口径：不迁移、不回写 —— 键保持原样，下次读取仍走读侧回落
+            expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe(legacy);
         }
     });
 
@@ -150,7 +155,7 @@ describe("setStoredColorScheme / getStoredColorScheme", () => {
         expect(getStoredColorScheme()).toBe("slate");
     });
 
-    it("传旧值/脏值不会炸：按映射表归一后落库", () => {
+    it("传旧值/脏值不会炸：未知值回落默认后落库", () => {
         expect(setStoredColorScheme("c3")).toBe(DEFAULT_COLOR_SCHEME);
         expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe(DEFAULT_COLOR_SCHEME);
         expect(getStoredColorScheme()).toBe(DEFAULT_COLOR_SCHEME);
