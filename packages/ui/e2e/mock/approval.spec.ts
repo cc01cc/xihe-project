@@ -1,5 +1,5 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { pushMockApproval } from "./helpers/approval-registry";
 import { installApprovalSSE } from "./helpers/approval-sse";
@@ -132,6 +132,18 @@ async function readModeFromApi(page: Page): Promise<string> {
     }, SESSION_ID);
 }
 
+/**
+ * 弹层把「拒绝反馈」「保存规则」「复用层级」收在折叠区 `approval-advanced-options`
+ * （`ApprovalDecisionActions.vue:104`）。Playwright 只能操作可见元素，进折叠区前先展开；
+ * 已经展开时再点 summary 会把它收起来，所以先看 `details.open`。
+ */
+async function expandApprovalAdvanced(dialog: Locator): Promise<void> {
+    const details = dialog.locator('[data-testid="approval-advanced-options"]');
+    if (await details.evaluate((el) => (el as HTMLDetailsElement).open)) return;
+    await details.locator("summary").click();
+    await expect(details).toHaveAttribute("open", "");
+}
+
 async function openApprovalChat(page: Page) {
     await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
@@ -199,10 +211,13 @@ test.describe("Chat approval flow", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await expect(dialog.locator("text=delete file")).toBeVisible();
-        await expect(dialog.locator("text=workspace/README.md")).toBeVisible();
+        // 弹层里同一句 action 有两个落点（`approval-action` 展示串 / `approval-raw-action` 原文），
+        // `text=` 在这里必然 strict 冲突；按 testid 断言展示串。
+        await expect(dialog.getByTestId("approval-action")).toHaveText("delete file");
+        await expect(dialog.getByTestId("approval-target")).toHaveText("workspace/README.md");
+        // 证据区按 i18n 标签展示动作类别（原始值 `delete` 由 `approval-raw-action` 保留）。
         await expect(dialog.locator('[data-testid="approval-evidence-action-class"]')).toHaveText(
-            "delete",
+            "删除",
         );
         await expect(dialog.locator('[data-testid="approval-evidence-shape"]')).toHaveText(
             "结构化",
@@ -222,8 +237,11 @@ test.describe("Chat approval flow", () => {
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(dialog.locator('[data-testid="approval-approve"]')).toBeEnabled();
-        // CP ReusePolicy.allowedTiers: structured+delete is once-only, so no reuse tier is offered.
-        await expect(dialog.locator('[data-testid="approval-allow-session"]')).toHaveCount(0);
+        // CP ReusePolicy.allowedTiers: structured+delete 是 once-only。UI 的设计是「显示但禁用 + 给原因」，
+        // 不是隐藏按钮（`ApprovalDecisionActions.vue:84-110`；单测 `ApprovalModal.reuseTier.spec.ts:465-471` 同锁）。
+        await expect(dialog.locator('[data-testid="approval-allow-session"]')).toBeDisabled();
+        // 「保存规则」在不可用时不渲染（与 allow-session 的「渲染但禁用」不同，见
+        // `ApprovalDecisionActions.vue` 的 `canOfferSavedRule` 分支）。
         await expect(dialog.locator('[data-testid="approval-save-rule"]')).toHaveCount(0);
         await expect(dialog.locator('[data-testid="approval-tier-gate-reason"]')).toContainText(
             "删除类动作",
@@ -241,8 +259,10 @@ test.describe("Chat approval flow", () => {
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(dialog.locator('[data-testid="approval-approve"]')).toBeEnabled();
-        // Absent shape evidence cannot derive a reuse ceiling, so only the once tier is offered.
-        await expect(dialog.locator('[data-testid="approval-allow-session"]')).toHaveCount(0);
+        // 缺形态依据 ⇒ 推不出复用上限：只给 once，其余两层禁用并给原因（同上设计）。
+        await expect(dialog.locator('[data-testid="approval-allow-session"]')).toBeDisabled();
+        // 「保存规则」在不可用时不渲染（与 allow-session 的「渲染但禁用」不同，见
+        // `ApprovalDecisionActions.vue` 的 `canOfferSavedRule` 分支）。
         await expect(dialog.locator('[data-testid="approval-save-rule"]')).toHaveCount(0);
         await expect(dialog.locator('[data-testid="approval-tier-gate-reason"]')).toContainText(
             "工具形态依据不可用",
@@ -348,6 +368,7 @@ test.describe("Chat approval flow", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expandApprovalAdvanced(dialog);
         await dialog.locator('[data-testid="approval-feedback"]').fill("Not within this task");
         await dialog.locator('[data-testid="approval-reject"]').click();
 
@@ -396,6 +417,7 @@ test.describe("Chat approval flow", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expandApprovalAdvanced(dialog);
         await dialog.locator('[data-testid="approval-save-rule"]').click();
         await expect(dialog.locator('[data-testid="approval-save-confirm"]')).toBeVisible();
         await expect(page.locator('[data-testid="modal-content"]')).toHaveCount(1);
@@ -452,6 +474,7 @@ test.describe("Chat approval flow", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expandApprovalAdvanced(dialog);
         await dialog.locator('[data-testid="approval-save-rule"]').click();
         await dialog.locator('[data-testid="approval-rule-resource"]').fill("*");
         await expect(
