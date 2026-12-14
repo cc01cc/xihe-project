@@ -179,9 +179,7 @@ pub(crate) fn collect_references(store: &Store) -> Result<(BTreeSet<String>, usi
             }
         }
     }
-    for dir in [audit::pending_dir(store), audit::done_dir(store)] {
-        collect_dual_manifests(&dir, &mut manifests)?;
-    }
+    collect_pending_manifests(&audit::pending_dir(store), &mut manifests)?;
     let mut referenced = BTreeSet::new();
     for manifest_id in manifests.keys() {
         let path = store.manifest_path(manifest_id);
@@ -198,7 +196,7 @@ pub(crate) fn collect_references(store: &Store) -> Result<(BTreeSet<String>, usi
     Ok((referenced, manifests.len()))
 }
 
-pub(crate) fn collect_dual_manifests(
+pub(crate) fn collect_pending_manifests(
     dir: &Path,
     manifests: &mut BTreeMap<String, ()>,
 ) -> Result<(), GcError> {
@@ -211,13 +209,13 @@ pub(crate) fn collect_dual_manifests(
         let entry = entry?;
         let path = entry.path();
         if entry.file_type()?.is_dir() {
-            collect_dual_manifests(&path, manifests)?;
+            collect_pending_manifests(&path, manifests)?;
             continue;
         }
         if path.extension().is_none_or(|ext| ext != "json") {
             continue;
         }
-        let record: audit::DualPendingRecord = serde_json::from_slice(&fs::read(&path)?)
+        let record: audit::PendingRecord = serde_json::from_slice(&fs::read(&path)?)
             .map_err(|error| GcError::ReferenceCorrupt(format!("{}: {error}", path.display())))?;
         manifests.insert(record.store_manifest_id, ());
     }

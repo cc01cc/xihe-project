@@ -52,12 +52,17 @@ already been closed; this item leaves only the producer and payload key mapping.
 
 ## 3. Checkpoint Self-Store Residue
 
-The `self` mode store is the main path; the git shadow is only a best-effort backup.
-The `Opaque` and `Reject` policies still use legacy git capture.
+`self` is the default checkpoint storage: the store is the main path and the git shadow
+is only a best-effort backup. The `Opaque` and `Reject` nested-repo policies still
+capture through the git path and mirror the slice into the store.
+The migration-period `dual` mode (double write plus shadow cross-checks) was removed.
 
 When git is missing, only the backup is downgraded with a WARN; capture is not blocked.
 `self.cleanup` deletes only the shadow; the store slice and sidecar remain, so disk
 growth needs explicit handling.
+Pending audit records under `index/dual/pending` are still written (they are the
+recovery source for a failed refs sidecar) but nothing promotes them to `done`, so they
+accumulate until their manifests are collected as reachable by GC.
 
 Real-machine migration and the store-cleanup policy have not been executed and need a
 separate card. V3 symlink restore parity is a registered exception. Evidence:

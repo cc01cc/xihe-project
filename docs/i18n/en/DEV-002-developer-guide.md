@@ -190,7 +190,16 @@ The root directory now uses `XIHE_ENV` to select environment files:
 `mise run dev:*` uses `XIHE_ENV=dev` by default.
 If the merged result of these files contains `XIHE_DEEPSEEK_API_KEY` and `XIHE_LLM_PROVIDER` is not explicitly set, the Agent automatically switches to `deepseek`; if no key is present, falls back to `mock`.
 
-> **Checkpoint storage**: `XIHE_CHECKPOINT_STORAGE=git|dual|self`, **default `git`**; `self` must be set explicitly and requires `XIHE_ENV=dev|staging` plus `XIHE_CHECKPOINT_SELF_ACK=1` (an installed image must not pre-set `self`). `XIHE_CHECKPOINT_STORE_PATH` points at a dedicated directory outside the workspace (default `<hostRoot>/.xihe-store`). Under `self`, **the store is the primary path and the git shadow is a best-effort backup**: a missing git only degrades the backup (WARN + `shadowBackupFailures`) and never blocks capture/startup, so **the self lane no longer treats git as a hard prerequisite** (git mode, `dual`, and the `Opaque`/`Reject` policies still need it). Migration and rollback notes live in the internal evidence store.
+> **Checkpoint storage**: `XIHE_CHECKPOINT_STORAGE=git|self`, **default `self`**; `self` has no environment or
+> acknowledgement gate — the store is the primary path and an installed image runs it out of the box.
+> `git` is the explicit-only mode that never opens a store and keeps the shadow repository as the single store
+> (rollback or inspection of history that only lives in a pre-store shadow).
+> `XIHE_CHECKPOINT_STORE_PATH` points at a dedicated directory outside the workspace
+> (default `<hostRoot>/.xihe-store`). Under `self`, **the store is the primary path and the git shadow is a
+> best-effort backup**: a missing git only degrades the backup (WARN + `shadowBackupFailures`) and never blocks
+> capture/startup; only the `self` + `Opaque`/`Reject` nested-repo combinations still need git (they capture
+> through the shadow and mirror the slice into the store). There is no `dual` mode: the migration-period
+> double-write and its shadow cross-checks were removed.
 
 Equivalent module-level commands:
 

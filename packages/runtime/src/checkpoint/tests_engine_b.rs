@@ -198,7 +198,7 @@ async fn checkpoint_workspace_git_status_reports_repo_non_repo_and_missing_dir()
 }
 
 #[tokio::test]
-async fn checkpoint_dual_write_covers_no_change_and_git_mode_creates_no_store() {
+async fn checkpoint_git_mode_creates_no_store_and_self_mode_is_the_primary_path() {
     let temp = TempDir::new().expect("tempdir");
     let workspace = temp.path().join("ws1");
     std::fs::create_dir_all(&workspace).expect("workspace");
@@ -220,70 +220,25 @@ async fn checkpoint_dual_write_covers_no_change_and_git_mode_creates_no_store() 
     assert_eq!(engine.store_failures(), 0);
 
     engine
-        .configure_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
-        .expect("configure dual store");
+        .configure_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
+        .expect("configure self store");
     let store = Store::open(&store_root).expect("open store");
     let second = engine
-        .capture("ws1", "ws1", "run-dual", "tester", "call-dual", false)
+        .capture("ws1", "ws1", "run-self", "tester", "call-self", false)
         .await
-        .expect("dual capture");
+        .expect("self capture");
     assert!(
-        second.no_change,
-        "git no-change still needs the first store slice"
+        !second.no_change,
+        "the store has no tail yet, so the self primary path writes the first slice"
     );
     let slices: Vec<_> = std::fs::read_dir(store.slice_dir("ws1"))
         .expect("slice dir")
         .flatten()
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
         .collect();
-    assert_eq!(
-        slices.len(),
-        1,
-        "first dual capture must write one store slice"
-    );
+    assert_eq!(slices.len(), 1, "self capture writes one store slice");
     assert_eq!(engine.store_failures(), 0);
-}
-
-#[tokio::test]
-async fn checkpoint_dual_store_failure_does_not_fail_git_capture() {
-    let temp = TempDir::new().expect("tempdir");
-    let workspace = temp.path().join("ws1");
-    std::fs::create_dir_all(&workspace).expect("workspace");
-    std::fs::write(workspace.join("a.txt"), "alpha\n").expect("file");
-    let store_root = temp.path().join(".xihe-store");
-    let mut engine = ShadowGit::new(temp.path());
-    declare_workspace_root(&engine, "ws1");
-    if !require_git(&engine).await {
-        return;
-    }
-    engine
-        .configure_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
-        .expect("configure dual");
-    let store = Store::open(&store_root).expect("open store");
-    let guard = store.lock_root("ws1").expect("hold root store lock");
-
-    let outcome = engine
-        .capture("ws1", "ws1", "run-locked", "tester", "call-locked", false)
-        .await
-        .expect("git capture must remain authoritative");
-    assert!(!outcome.no_change);
-    assert_eq!(
-        engine.store_failures(),
-        1,
-        "locked store must count one failure"
-    );
-    drop(guard);
-
-    let retry = engine
-        .capture("ws1", "ws1", "run-retry", "tester", "call-retry", false)
-        .await
-        .expect("retry capture");
-    assert!(retry.no_change);
-    assert_eq!(engine.store_failures(), 1);
-    let slices = std::fs::read_dir(store.slice_dir("ws1"))
-        .expect("slice dir")
-        .count();
-    assert_eq!(slices, 1, "next capture backfills the store slice");
+    assert_eq!(engine.shadow_backup_failures(), 0);
 }
 
 #[tokio::test]
@@ -322,14 +277,10 @@ async fn self_capture_writes_store_and_refs_sidecar() {
             .is_file()
     );
 
-    let shadow = engine.shadow_git_dir("ws1").expect("shadow");
-    let mut shadows = HashMap::new();
-    shadows.insert("ws1".to_string(), shadow);
     let report = run_preflight(
         &store,
         &PreflightOptions {
             roots: vec!["ws1".into()],
-            shadow_git_dirs: shadows,
             ..PreflightOptions::default()
         },
     )

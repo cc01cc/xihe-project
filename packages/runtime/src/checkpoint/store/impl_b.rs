@@ -97,7 +97,7 @@ impl ShadowGit {
 
         if capture.no_change {
             // Repair a missing sidecar from the pending audit record so a
-            // failed sidecar write can be retried (mirrors the dual path).
+            // failed sidecar write can be retried (mirrors the git-fed mirror path).
             if sidecar.is_none()
                 && let Some((_, pending)) = &pending_for_tail
                 && let Some(git_ref) = pending.git_ref.clone()
@@ -180,7 +180,7 @@ impl ShadowGit {
         // Pending audit record first: it is the preflight backfill source if
         // the sidecar write fails or the process dies before it.
         let created_at_ms = wall_clock_ms().max(0) as u64;
-        let pending = DualPendingRecord {
+        let pending = PendingRecord {
             v: 1,
             root_id: root_id.to_owned(),
             run_id: run_id.to_owned(),

@@ -20,8 +20,6 @@
 //! Restore execution lives in [`crate::checkpoint_revert`]; this module owns the
 //! primitives it consumes (isolated env, scratch index/excludes, git plumbing).
 
-#[cfg(test)]
-pub(crate) use std::collections::BTreeMap;
 pub(crate) use std::collections::{HashMap, HashSet};
 pub(crate) use std::path::{Path, PathBuf};
 pub(crate) use std::process::{ExitStatus, Stdio};
@@ -34,9 +32,7 @@ pub(crate) use thiserror::Error;
 pub(crate) use tokio::process::Command;
 pub(crate) use tracing::{debug, info, warn};
 
-pub(crate) use crate::checkpoint_store::audit::{self, DualPendingRecord};
-#[cfg(test)]
-pub(crate) use crate::checkpoint_store::audit::{AuditFinding, AuditReport};
+pub(crate) use crate::checkpoint_store::audit::{self, PendingRecord};
 pub(crate) use crate::checkpoint_store::capture::{
     CaptureOptions, CaptureResult, GitTreeEntry, capture_from_git_entries,
     capture_root_with_options, read_tail_manifest, tail_slice,

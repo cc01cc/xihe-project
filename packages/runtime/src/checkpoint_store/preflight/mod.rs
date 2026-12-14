@@ -1,19 +1,18 @@
 //! Self-mode preflight (dry-run; no mode switch).
 //!
-//! Validates the store, backfills `index/refs` from audited mirror records, and
-//! reports blockers (unmapped refs/slices, symlink manifests, corrupt objects).
+//! Validates the store and reports blockers (unmapped refs/slices, symlink
+//! manifests, corrupt objects).
 
-pub(crate) use std::collections::{BTreeMap, BTreeSet, HashMap};
+pub(crate) use std::collections::{BTreeMap, BTreeSet};
 pub(crate) use std::fs;
-pub(crate) use std::path::{Path, PathBuf};
-pub(crate) use std::process::Command;
 
 pub(crate) use serde::Serialize;
 
-pub(crate) use super::audit::{self, DualPendingRecord};
 pub(crate) use super::fsck::{FsckAction, fsck_store};
 pub(crate) use super::manifest::{FileMode, Manifest};
-pub(crate) use super::refs::{self, RefRecord};
+pub(crate) use super::refs;
+#[cfg(test)]
+pub(crate) use super::refs::RefRecord;
 pub(crate) use super::store::Store;
 mod run;
 mod types;
@@ -31,32 +30,29 @@ mod tests {
         tempfile::tempdir().expect("tempdir")
     }
 
-    fn write_done(
+    fn write_ref(
         store: &Store,
         root_id: &str,
-        run_id: &str,
         git_ref: &str,
         slice_id: &str,
         manifest_id: &str,
         git_tree: &str,
     ) {
-        let record = DualPendingRecord {
+        let record = RefRecord {
             v: 1,
             root_id: root_id.into(),
-            run_id: run_id.into(),
-            git_ref: Some(git_ref.into()),
+            git_ref: git_ref.into(),
             git_tree: git_tree.into(),
             store_slice_id: slice_id.into(),
             store_manifest_id: manifest_id.into(),
+            source: "capture".into(),
             created_at_ms: 0,
         };
-        let path = audit::done_path(store, root_id, run_id).expect("done path");
-        fs::create_dir_all(path.parent().expect("parent")).expect("done dir");
-        fs::write(path, serde_json::to_vec(&record).expect("record")).expect("done record");
+        refs::write_ref(store, &record).expect("ref sidecar");
     }
 
     #[test]
-    fn backfills_done_refs_and_leaves_no_unmapped_slices() {
+    fn mapped_refs_leave_no_unmapped_slices() {
         let temp = workspace();
         let root = temp.path().join("ws");
         fs::create_dir_all(&root).expect("root");
@@ -65,19 +61,17 @@ mod tests {
         let first = capture_root(&store, &root, "ws-1", None, None).expect("first");
         fs::write(root.join("b.txt"), "b").expect("b");
         let second = capture_root(&store, &root, "ws-1", None, None).expect("second");
-        write_done(
+        write_ref(
             &store,
             "ws-1",
-            "run-1",
             "refs/xihe/slices/1",
             &first.slice_id,
             &first.manifest_id,
             "1111111111111111111111111111111111111111",
         );
-        write_done(
+        write_ref(
             &store,
             "ws-1",
-            "run-2",
             "refs/xihe/slices/2",
             &second.slice_id,
             &second.manifest_id,
@@ -92,7 +86,6 @@ mod tests {
         )
         .expect("preflight");
         assert!(report.ok, "{report:?}");
-        assert_eq!(report.roots[0].backfilled_refs, 2);
         assert_eq!(report.roots[0].mapped_refs, 2);
         assert!(report.roots[0].unmapped_slices.is_empty());
         assert!(
@@ -103,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_done_mapping_is_explicit_blocker() {
+    fn missing_ref_mapping_is_explicit_blocker() {
         let temp = workspace();
         let root = temp.path().join("ws");
         fs::create_dir_all(&root).expect("root");
@@ -112,10 +105,9 @@ mod tests {
         let first = capture_root(&store, &root, "ws-1", None, None).expect("first");
         fs::write(root.join("b.txt"), "b").expect("b");
         let second = capture_root(&store, &root, "ws-1", None, None).expect("second");
-        write_done(
+        write_ref(
             &store,
             "ws-1",
-            "run-1",
             "refs/xihe/slices/1",
             &first.slice_id,
             &first.manifest_id,
@@ -169,10 +161,9 @@ mod tests {
                 &serde_json::to_vec(&slice).expect("slice"),
             )
             .expect("slice write");
-        write_done(
+        write_ref(
             &store,
             "ws-1",
-            "run-symlink",
             "refs/xihe/slices/symlink",
             slice_id,
             &manifest_id,
@@ -218,10 +209,9 @@ mod tests {
         fs::write(root.join("a.txt"), "a").expect("a");
         let store = Store::init(temp.path().join("store")).expect("store");
         let first = capture_root(&store, &root, "ws-1", None, None).expect("capture");
-        write_done(
+        write_ref(
             &store,
             "ws-1",
-            "run-enforce",
             "refs/xihe/slices/enforce",
             &first.slice_id,
             &first.manifest_id,

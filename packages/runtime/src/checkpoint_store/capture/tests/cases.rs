@@ -302,7 +302,7 @@ pub(crate) fn opaque_nested_contents_are_excluded_but_metadata_is_kept() {
             ..CaptureOptions::default()
         },
     )
-    .expect("dual opaque capture");
+    .expect("opaque capture");
     assert_eq!(result.nested_roots, vec!["nested"]);
     assert_eq!(result.entry_count, 1);
     let manifest = read_tail_manifest(
@@ -398,8 +398,8 @@ pub(crate) fn benchmark_capture_1k_10k() {
 }
 
 #[test]
-#[ignore = "manual 200x dual-write phase breakdown; --ignored --nocapture"]
-pub(crate) fn benchmark_dual_phase_breakdown_200x() {
+#[ignore = "manual 200x store capture phase breakdown; --ignored --nocapture"]
+pub(crate) fn benchmark_store_capture_phase_breakdown_200x() {
     fn pct(values: &[u64], percent: usize) -> u64 {
         let mut sorted = values.to_vec();
         sorted.sort_unstable();
@@ -472,7 +472,7 @@ pub(crate) fn benchmark_dual_phase_breakdown_200x() {
         total.push(result.duration_ms);
     }
     eprintln!(
-        "dual_phase_200x entries=1001 lock_p50={} lock_p95={} walk_p50={} walk_p95={} blob_p50={} blob_p95={} manifest_p50={} manifest_p95={} slice_p50={} slice_p95={} cache_read_p50={} cache_read_p95={} cache_write_p50={} cache_write_p95={} entries_p50={} entries_p95={} nested_scan_p50={} nested_scan_p95={} tail_read_p50={} tail_read_p95={} total_p50={} total_p95={} store_bytes={}",
+        "store_phase_200x entries=1001 lock_p50={} lock_p95={} walk_p50={} walk_p95={} blob_p50={} blob_p95={} manifest_p50={} manifest_p95={} slice_p50={} slice_p95={} cache_read_p50={} cache_read_p95={} cache_write_p50={} cache_write_p95={} entries_p50={} entries_p95={} nested_scan_p50={} nested_scan_p95={} tail_read_p50={} tail_read_p95={} total_p50={} total_p95={} store_bytes={}",
         pct(&lock, 50),
         pct(&lock, 95),
         pct(&walk, 50),

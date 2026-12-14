@@ -27,25 +27,19 @@ pub(crate) fn runtime_checkpoint_host_root() -> PathBuf {
     }
 }
 
-/// Checkpoint storage selection. `git` is the default and must not create a
-/// store; `dual` requires a valid store and fails startup on a bad VERSION.
+/// Checkpoint storage selection. `self` is the default: the checkpoint store is
+/// the primary path and the git shadow is a best-effort backup. `git` is the
+/// explicit-only mode that never opens or creates a store (rollback or
+/// inspection of history that only lives in a pre-store shadow repository).
+///
+/// There is deliberately no environment or acknowledgement gate on `self`: it
+/// is the primary path, so a production boot must not have to opt into it twice.
 pub(crate) fn runtime_checkpoint_storage(
     host_root: &std::path::Path,
 ) -> anyhow::Result<(CheckpointStorageMode, PathBuf)> {
-    let raw = std::env::var("XIHE_CHECKPOINT_STORAGE").unwrap_or_else(|_| "git".to_string());
+    let raw = std::env::var("XIHE_CHECKPOINT_STORAGE").unwrap_or_else(|_| "self".to_string());
     let mode = CheckpointStorageMode::parse(&raw)
         .map_err(|error| anyhow::anyhow!("invalid XIHE_CHECKPOINT_STORAGE: {error}"))?;
-    if mode == CheckpointStorageMode::Self_ {
-        let environment = std::env::var("XIHE_ENV")
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        if environment != "dev" && environment != "staging" {
-            anyhow::bail!("SELF_MODE_FORBIDDEN: self mode requires XIHE_ENV=dev|staging");
-        }
-        if std::env::var("XIHE_CHECKPOINT_SELF_ACK").as_deref() != Ok("1") {
-            anyhow::bail!("SELF_ACK_REQUIRED: set XIHE_CHECKPOINT_SELF_ACK=1 to enable self mode");
-        }
-    }
     let store_root = match std::env::var("XIHE_CHECKPOINT_STORE_PATH") {
         Ok(value) if !value.trim().is_empty() => PathBuf::from(value),
         _ => host_root.join(".xihe-store"),
@@ -122,6 +116,40 @@ mod tests {
             }
         }
         result
+    }
+
+    #[test]
+    fn checkpoint_storage_defaults_to_self_without_env_or_ack_gate() {
+        let host_root = std::path::Path::new("host-root");
+        let (mode, store_root) = with_env(
+            &[
+                ("XIHE_CHECKPOINT_STORAGE", None),
+                ("XIHE_ENV", Some("prod")),
+                ("XIHE_CHECKPOINT_SELF_ACK", None),
+                ("XIHE_CHECKPOINT_STORE_PATH", None),
+            ],
+            || runtime_checkpoint_storage(host_root).expect("default storage"),
+        );
+        assert_eq!(mode, CheckpointStorageMode::Self_);
+        assert_eq!(store_root, host_root.join(".xihe-store"));
+    }
+
+    #[test]
+    fn checkpoint_storage_git_stays_an_explicit_option_without_a_gate() {
+        let (mode, _) = with_env(
+            &[("XIHE_CHECKPOINT_STORAGE", Some("git")), ("XIHE_ENV", None)],
+            || runtime_checkpoint_storage(std::path::Path::new("host-root")).expect("git storage"),
+        );
+        assert_eq!(mode, CheckpointStorageMode::Git);
+    }
+
+    #[test]
+    fn checkpoint_storage_rejects_the_removed_dual_mode() {
+        let error = with_env(&[("XIHE_CHECKPOINT_STORAGE", Some("dual"))], || {
+            runtime_checkpoint_storage(std::path::Path::new("host-root"))
+                .expect_err("dual was removed")
+        });
+        assert!(error.to_string().contains("git|self"), "{error}");
     }
 
     #[test]

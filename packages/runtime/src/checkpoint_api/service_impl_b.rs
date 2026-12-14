@@ -2,9 +2,11 @@ use super::*;
 
 impl CheckpointService {
     /// Fail-closed startup validation for `self`: open the store, discover
-    /// roots, verify every root's shadow exists, run preflight (including refs
-    /// backfill + fsck + read-path readiness), and reject if anything is incomplete.
-    /// This is deliberately synchronous and runs before the HTTP server starts.
+    /// roots, reject a store nested inside a capture root, run preflight (fsck,
+    /// slice/ref mapping, symlink and read-path readiness), and reject if
+    /// anything is incomplete. Git is deliberately not part of this gate: the
+    /// shadow is a best-effort backup in self mode, never a prerequisite.
+    /// This is synchronous and runs before the HTTP server starts.
     pub fn validate_self_startup(&self) -> Result<(), String> {
         let Some(store_root) = self.engine.store_root() else {
             return Err("STORE_NOT_INITIALIZED: self mode has no store root".into());
@@ -27,17 +29,6 @@ impl CheckpointService {
                 }
             }
         }
-        // Git is the best-effort backup, not a gate. When the
-        // binary is absent the shadow cross-check degrades with a visible WARN
-        // instead of blocking self startup; store validation still runs.
-        let git_available = self.engine.git_binary_available();
-        if !git_available && !roots.is_empty() {
-            tracing::warn!(
-                roots = roots.len(),
-                "self startup: git unavailable; shadow validation degraded (store is primary, backup will be skipped)"
-            );
-        }
-        let mut shadows = std::collections::HashMap::new();
         for root in &roots {
             let work_tree = self
                 .engine
@@ -50,26 +41,11 @@ impl CheckpointService {
                     work_tree.display()
                 ));
             }
-            if !git_available {
-                continue;
-            }
-            let shadow = self
-                .engine
-                .shadow_git_dir(root)
-                .map_err(|error| format!("SELF_SHADOW_MISSING: {root}: {error}"))?;
-            if !shadow.is_dir() {
-                return Err(format!(
-                    "SELF_SHADOW_MISSING: shadow for root {root} is missing at {}",
-                    shadow.display()
-                ));
-            }
-            shadows.insert(root.clone(), shadow);
         }
         let report = run_preflight(
             &store,
             &PreflightOptions {
                 roots: roots.clone(),
-                shadow_git_dirs: shadows,
                 enforce_read_paths: true,
                 ..PreflightOptions::default()
             },

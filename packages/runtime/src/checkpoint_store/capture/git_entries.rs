@@ -8,7 +8,7 @@ pub struct GitTreeEntry {
     pub oid: String,
 }
 
-/// Git-fed capture used only for `dual` + `Opaque`. Entries and sizes come from
+/// Git-fed capture used for `self` mode with the `Opaque` nested-repo policy. Entries and sizes come from
 /// `git ls-tree`; `changed_blobs` carries raw content for paths whose git tree
 /// changed (all paths on the first slice), while unchanged paths reuse the
 /// previous store manifest hash.

@@ -1,7 +1,7 @@
 //! Conservative store GC.
 //!
 //! Only unreferenced blobs older than the grace window are candidates. Referenced
-//! means: any slice manifest, `index/refs`, `index/dual/pending|done`, or an
+//! means: any slice manifest, `index/refs`, `index/dual/pending`, or an
 //! active capture/restore lease (the store lock). Slices/manifests are never
 //! deleted. Deletion is dry-run by default and journaled before any unlink.
 
@@ -59,7 +59,7 @@ mod tests {
         store
             .write_atomic(&store.manifest_path(&manifest_id), &bytes)
             .expect("write manifest");
-        let record = audit::DualPendingRecord {
+        let record = audit::PendingRecord {
             v: 1,
             root_id: "ws-1".into(),
             run_id: "pending-run".into(),

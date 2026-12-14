@@ -83,7 +83,7 @@ impl ShadowGit {
 
     pub(crate) async fn git_fed_entries(
         &self,
-        context: &DualWriteContext<'_>,
+        context: &StoreMirrorContext<'_>,
     ) -> Result<(Vec<GitTreeEntry>, Vec<String>)> {
         let cached = self
             .git_tree_cache

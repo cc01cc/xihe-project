@@ -30,7 +30,7 @@ pub struct CheckpointDiagnostics {
     pub active_restore_locks: usize,
     /// Nested-repository policy token (`opaque` | `reject`).
     pub nested_repo_policy: &'static str,
-    /// `git` (default), `dual`, or explicit-only `self`.
+    /// `self` (default) or explicit-only `git`.
     pub checkpoint_storage: &'static str,
     /// Number of store-mirror write attempts that failed since process start.
     pub store_failures: u64,

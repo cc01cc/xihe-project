@@ -1,4 +1,5 @@
-//! Per-root capture paths and the shadow-to-store migration tool.
+//! Per-root capture paths: store-first (self + Flatten) and the store mirror
+//! that follows a git-path capture (self + `Opaque`/`Reject`).
 
 pub(crate) use super::*;
 mod impl_a;

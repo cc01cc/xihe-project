@@ -107,9 +107,9 @@ canonical JSON（无多余空白，键序固定：`v`、`entries`、`merkle_root
 `stats` 字段集合：`scanned_files`、`hashed_files`、`hashed_bytes`、`cache_hits`、`blobs_new`、
 `blobs_dedup`、`reparse_skipped`、`non_utf8_skipped`、`suspects`、`warnings`、`duration_ms`。
 
-- **dual 镜像口径**：`checkpointStorage=dual` 且 active `NestedRepoPolicy::Opaque` 时，store capture
-  不展开 nested root 内容（`entries` 与 git tree 对齐），但 `nested_roots` 仍记录该路径；
-  `Flatten` 正常展开。path 对拍必须按 mode 分支，不能假设 dual 与 self 恒等；`self` 的 nested 语义未定义。
+- **`self` 的两条捕获路径**：默认 `self` + `Flatten` 走 store-first，nested root 内容正常展开；
+  `self` + `NestedRepoPolicy::Opaque`/`Reject` 仍以 git 切片为主，随后把同一内容镜像进 store。
+  `Opaque` 时 store capture 不展开 nested root 内容（`entries` 与 git tree 对齐），但 `nested_roots` 仍记录该路径。
 - **提交语义**：content 完整写入加 rename 完成后才算可见；`no_change` 时不写 slice，直接返回 tail id。
 - **读取**：按 id 升序；校验 `manifest` 存在、merkle 与 manifest 一致、`entry_count` / `total_bytes`
   与 manifest 相符；不符即 `SLICE_CORRUPT`。
@@ -231,5 +231,5 @@ canonical JSON（无多余空白，键序固定：`v`、`entries`、`merkle_root
 - **fsck 分类与修复日志**：新增只读分类（orphan-blob / missing-blob / truncated-blob / orphan-slice /
   cache-stale / corrupt-manifest / corrupt-slice）与 `gc/<epochMs>-fsck.json` planned journal；
   不改变 blob / manifest / slice / stat cache 布局。
-- **dual 镜像**：`Opaque` 下 store entries 不展开 nested 内容但保留 `nested_roots`；
-  v1 的 `nested_roots` 是 path 字符串数组（富对象元数据待补）。`self` 语义未定，对拍须按 mode 分支。
+- **`self` + `Opaque` 镜像**：`Opaque` 下 store entries 不展开 nested 内容但保留 `nested_roots`；
+  v1 的 `nested_roots` 是 path 字符串数组（富对象元数据待补）。

@@ -84,7 +84,7 @@ per-workspace 配置只挂在工作区资源下，全局 config 路由不接受�
 - `XIHE_ENV` 取 dev / staging / prod；显式 prod 时危险默认键会拒绝启动并列出键与修复指引。
 - `XIHE_PG_PORT`、`XIHE_PG_DATABASE` 与 `XIHE_CP_DATASOURCE_*`：PostgreSQL 与 CP 数据源。
 - `XIHE_RUNTIME_INBOUND_TOKEN`、`XIHE_RUNTIME_SERVICE_TOKEN`、`XIHE_AGENT_API_TOKEN`：服务间认证。
-- `XIHE_SEED_ADMIN` / `XIHE_DEV_ADMIN_PASSWORD`：首跑建号；`XIHE_CHECKPOINT_STORAGE`：Runtime checkpoint 模式（git / dual / self）。
+- `XIHE_SEED_ADMIN` / `XIHE_DEV_ADMIN_PASSWORD`：首跑建号；`XIHE_CHECKPOINT_STORAGE`：Runtime checkpoint 存储模式（`self` / `git`，默认 `self`；`git` 是显式回滚/排查模式，不打开 store）。
 
 清单见 [`spec/config-env-target.md`](../../../spec/config-env-target.md) §6。
 密钥只从环境变量或 TTY 读取；不硬编码，不进 argv，不进日志。

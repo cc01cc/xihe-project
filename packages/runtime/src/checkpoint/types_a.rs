@@ -18,14 +18,14 @@ pub const DEFAULT_RETENTION_TTL_DAYS: u64 = 30;
 /// Default size cap for untracked files entering the snapshot.
 pub const DEFAULT_MAX_UNTRACKED_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
-/// Checkpoint storage selector. `Git` is the default and performs no store
-/// access; `Dual` writes the store after the authoritative git slice, and `Self_`
-/// makes the store primary with git as a best-effort backup.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// Checkpoint storage selector. `Self_` is the product default (selected by
+/// `XIHE_CHECKPOINT_STORAGE` in `http/checkpoint_env.rs`): the checkpoint store
+/// is the primary path and the git shadow is a best-effort backup. `Git` is the
+/// explicit-only mode that keeps the shadow repository as the single store and
+/// never opens or creates a checkpoint store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckpointStorageMode {
-    #[default]
     Git,
-    Dual,
     Self_,
 }
 
@@ -33,7 +33,6 @@ impl CheckpointStorageMode {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Git => "git",
-            Self::Dual => "dual",
             Self::Self_ => "self",
         }
     }
@@ -41,17 +40,16 @@ impl CheckpointStorageMode {
     pub fn parse(value: &str) -> std::result::Result<Self, String> {
         match value.trim().to_ascii_lowercase().as_str() {
             "git" => Ok(Self::Git),
-            "dual" => Ok(Self::Dual),
             "self" => Ok(Self::Self_),
             other => Err(format!(
-                "invalid checkpoint storage {other:?}; expected git|dual|self"
+                "invalid checkpoint storage {other:?}; expected git|self"
             )),
         }
     }
 }
 
-/// Capture context shared by the store-mirror and consistency helpers.
-pub(crate) struct DualWriteContext<'a> {
+/// Capture context shared by the git-fed store mirror helpers.
+pub(crate) struct StoreMirrorContext<'a> {
     pub(crate) workspace_id: &'a str,
     pub(crate) root_id: &'a str,
     pub(crate) run_id: &'a str,

@@ -33,7 +33,7 @@ impl ShadowGit {
         // In self mode the store is the primary write path;
         // the shadow becomes a best-effort backup captured after the store
         // succeeds. `Reject` keeps the git path (the hard-limit check lives in
-        // stage_workspace), and git/dual modes are unchanged.
+        // stage_workspace), and git mode never opens a store.
         if self.checkpoint_storage == CheckpointStorageMode::Self_
             && self.nested_repo_policy == NestedRepoPolicy::Flatten
         {
@@ -55,9 +55,10 @@ impl ShadowGit {
         .map(|git| git.outcome)
     }
 
-    /// The git-path capture used by git/dual modes and the self-mode backup.
-    /// `forced_slice_ref` pins the ref name so a self backup shares the store
-    /// slice ref; in that mode the store is never touched again.
+    /// The git-path capture used by git mode, the `Opaque`/`Reject` policies of
+    /// self mode, and the self-mode backup. `forced_slice_ref` pins the ref name
+    /// so a self backup shares the store slice ref; in that mode the store is
+    /// never touched again.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn capture_git_path_for_root(
         &self,
@@ -138,7 +139,7 @@ impl ShadowGit {
             );
             let git_ms = capture_started.elapsed().as_millis() as u64;
             if forced_slice_ref.is_none() {
-                self.dual_write_store(DualWriteContext {
+                self.mirror_store_after_git_capture(StoreMirrorContext {
                     workspace_id,
                     root_id,
                     run_id,
@@ -201,7 +202,7 @@ impl ShadowGit {
             .as_ref()
             .map(|_| changed_files.iter().map(|file| file.path.clone()).collect());
         if forced_slice_ref.is_none() {
-            self.dual_write_store(DualWriteContext {
+            self.mirror_store_after_git_capture(StoreMirrorContext {
                 workspace_id,
                 root_id,
                 run_id,

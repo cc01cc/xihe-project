@@ -135,18 +135,6 @@ pub(crate) struct GitPathCapture {
     pub(crate) ref_target_commit: Option<String>,
 }
 
-/// Migration report: one root's shadow slice refs -> store sidecars.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MigrationReport {
-    pub root_id: String,
-    pub total_refs: usize,
-    pub migrated: usize,
-    pub skipped_existing: usize,
-    pub failed: usize,
-    pub errors: Vec<String>,
-}
-
 /// Retention result (counts slices; abnormal slices participate equally).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

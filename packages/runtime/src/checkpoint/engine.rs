@@ -17,6 +17,11 @@ impl ShadowGit {
             probe_cache: StdMutex::new(ProbeCache::default()),
             max_untracked_file_bytes: DEFAULT_MAX_UNTRACKED_FILE_BYTES,
             nested_repo_policy: NestedRepoPolicy::Flatten,
+            // Construction default: the bare engine is git-only and creates no
+            // store, because it has no store root. The product default (`self`)
+            // is applied by `CheckpointService::with_checkpoint_storage` from
+            // `XIHE_CHECKPOINT_STORAGE`; a constructed engine that is never
+            // configured stays side-effect free instead of opening a store.
             checkpoint_storage: CheckpointStorageMode::Git,
             store: None,
             store_failures: Arc::new(AtomicU64::new(0)),
@@ -63,8 +68,8 @@ impl ShadowGit {
     }
 
     /// Configure the checkpoint storage mode. `Git` never opens or creates a
-    /// store; `Dual`/`Self_` initialize the store now so a bad path or VERSION
-    /// fails at startup.
+    /// store; `Self_` initializes the store now so a bad path or VERSION fails
+    /// at startup.
     pub fn configure_checkpoint_storage(
         &mut self,
         mode: CheckpointStorageMode,
@@ -75,7 +80,7 @@ impl ShadowGit {
             CheckpointStorageMode::Git => {
                 self.store = None;
             }
-            CheckpointStorageMode::Dual | CheckpointStorageMode::Self_ => {
+            CheckpointStorageMode::Self_ => {
                 self.store = Some(Store::init(store_root)?);
             }
         }

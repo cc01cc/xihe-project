@@ -61,8 +61,8 @@ async fn gc_disabled_never_deletes_and_reports_store_gc_disabled() {
     std::fs::create_dir_all(&host).expect("host");
     let store_root = temp.path().join("store");
     let service = CheckpointService::new(&host)
-        .with_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
-        .expect("dual")
+        .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
+        .expect("self")
         .with_gc_enabled(false);
     let error = service.gc("ws-1").await.expect_err("gc must be disabled");
     assert!(matches!(error, GcFailure::Disabled { .. }), "{error:?}");
@@ -166,13 +166,13 @@ async fn diagnostics_exposes_storage_and_store_failure_counter() {
     assert!(git_diagnostics.store_root.is_none());
 
     let store_root = temp.path().join(".xihe-store");
-    let dual = CheckpointService::new(temp.path())
-        .with_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
-        .expect("dual store");
-    let dual_diagnostics = dual.diagnostics().await;
-    assert_eq!(dual_diagnostics.checkpoint_storage, "dual");
-    assert_eq!(dual_diagnostics.store_failures, 0);
-    assert!(dual_diagnostics.store_root.is_some());
+    let self_store = CheckpointService::new(temp.path())
+        .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
+        .expect("self store");
+    let self_diagnostics = self_store.diagnostics().await;
+    assert_eq!(self_diagnostics.checkpoint_storage, "self");
+    assert_eq!(self_diagnostics.store_failures, 0);
+    assert!(self_diagnostics.store_root.is_some());
 }
 
 /// The self primary path must capture, start up and GC
@@ -273,16 +273,11 @@ async fn self_backup_shares_store_slice_ref_and_preflight_validates_it() {
         .expect("slice commit")
         .expect("shadow must contain the same slice ref");
 
-    // Preflight cross-checks sidecar git_tree against the shadow object.
-    let shadow = service
-        .engine()
-        .shadow_git_dir("ws-1")
-        .expect("shadow path");
+    // Preflight validates the store mapping (the shadow is not a gate).
     let report = run_preflight(
         &store,
         &PreflightOptions {
             roots: vec!["ws-1".into()],
-            shadow_git_dirs: [("ws-1".to_string(), shadow)].into_iter().collect(),
             enforce_read_paths: true,
             ..PreflightOptions::default()
         },
