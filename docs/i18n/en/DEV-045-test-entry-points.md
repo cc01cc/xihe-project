@@ -6,7 +6,7 @@ sidebar_group: "Developer Guide"
 sidebar_order: 45
 status: active
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-14
 family: DEV-002
 doc_type: runbook
 ---
@@ -61,6 +61,17 @@ mise tasks          # or: grep '^\[tasks\.' mise.toml
 
 Host E2E parameter semantics, retry knobs and evidence rules are owned by DEV-020.
 The compose E2E lane is frozen; do not use it for acceptance.
+
+Host E2E runs Playwright with the environment of the `xihe` CLI process, which only fills
+missing keys from the `.env` → `.env.$XIHE_ENV` → `.env.local` chain
+(`packages/xihe-cli/index.mts:28`, `scripts/lib/env-file.mts:37`).
+The directional service credentials are not in that chain: `scripts/lib/stack-secrets.mts:17,30`
+generates them per stack into `.xihe-stacks/<n>/secrets.env`, and only
+`scripts/stack-run.mts:239` injects them into the CP / Agent / Runtime processes.
+The Playwright process therefore does not receive `XIHE_AGENT_API_TOKEN`,
+`XIHE_RUNTIME_INBOUND_TOKEN` or `XIHE_RUNTIME_SERVICE_TOKEN`.
+Export those three from the running stack's `secrets.env` into the shell before starting the
+real lane; otherwise a spec that calls an internal surface fails closed on the missing token.
 
 ## 3. Gates and executors
 

@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 20
 status: active
 created: 2026-07-10
-updated: 2026-12-13
+updated: 2026-12-14
 doc_type: standard
 ---
 
@@ -107,6 +107,14 @@ UI 侧命令都在 `packages/ui` 下执行；`test:e2e` 与 `test:e2e:nav-click`
 - 真实栈验收先起栈，再设 `XIHE_E2E_EXTERNAL_SERVER=1` 与 `XIHE_E2E_PROFILE=host`，对已起栈跑 `@host` 或 `e2e/real` 的 spec。
   **2026-12-14 修正**：`mise run test:e2e:host:real` 曾调已退役的 `scripts/e2e-host.mts`；现改为对已起的栈直驱 Playwright（内部设 `XIHE_E2E_PROFILE=host` + `XIHE_E2E_EXTERNAL_SERVER=1`、`--retries=0`）。先用 `mise run dev` 起栈，再 `mise run test:e2e:host:real -- e2e/real/<spec>.spec.ts`。
 - real 车道需要 `XIHE_E2E_REAL_XIAOMI_KEY` 与 `XIHE_E2E_REAL_ROUTE`（`native` 或 `openai-compat`）；真实模型产生费用，只做专项。
+- real 车道的方向性服务凭据不在 `.env` 链里：它们在 `.xihe-stacks/<n>/secrets.env`
+  （`scripts/lib/stack-secrets.mts:17,30` 按栈生成），只有 `scripts/stack-run.mts:239`
+  会注入 CP / Agent / Runtime 进程。
+- Playwright 继承的是 `xihe` CLI 的 env（`.env` → `.env.$XIHE_ENV` → `.env.local`，
+  `packages/xihe-cli/index.mts:28`），因此拿不到 `XIHE_AGENT_API_TOKEN`、
+  `XIHE_RUNTIME_INBOUND_TOKEN`、`XIHE_RUNTIME_SERVICE_TOKEN`。
+- 跑 real 车道前必须自行从该栈的 `secrets.env` 把这三项导出到当前 shell；
+  否则调内部面的 spec 会因缺 token 直接 fail-closed。
 - 检测到真实 provider 凭据时 trace 自动关闭，截图只留失败，避免请求体进证据。
 - config 的 `retries` 默认 1；flaky 必须修或打印出现次数，不得靠重试静默转绿。
 - fake LLM 只证明受控 provider 的行为；mode 门控 spec 缺夹具前提时，skip 会腐烂成「报表像通过」。
