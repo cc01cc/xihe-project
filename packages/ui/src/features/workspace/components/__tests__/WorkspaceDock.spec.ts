@@ -38,7 +38,6 @@ const i18n = createI18n({
                 dockEmptyHint: "No panels are open yet. Use + above to pick one.",
                 panelFiles: "Files",
                 panelCode: "Code",
-                panelChanges: "Changes",
                 panelMonitor: "Monitor",
                 panelMembers: "Members",
                 panelAgents: "Agents",
@@ -52,7 +51,7 @@ const i18n = createI18n({
 
 const THREE_TABS = [
     { id: "code", label: "Code" },
-    { id: "changes", label: "Changes" },
+    { id: "notes", label: "Changes" },
     { id: "monitor", label: "Monitor" },
 ];
 
@@ -74,7 +73,7 @@ function mountDock(
         global: { plugins: [i18n] },
         slots: {
             code: '<div data-testid="dock-code-content" />',
-            changes: '<div data-testid="dock-changes-content" />',
+            notes: '<div data-testid="dock-notes-content" />',
             monitor: '<div data-testid="dock-monitor-content" />',
             agents: '<div data-testid="dock-agents-content" />',
             alpha: '<div data-testid="dock-alpha-content" />',
@@ -92,12 +91,12 @@ describe("WorkspaceDock", () => {
         expect(wrapper.get('[data-testid="dock-tab-code"]').attributes("aria-selected")).toBe(
             "true",
         );
-        expect(wrapper.get('[data-testid="dock-tab-changes"]').attributes("aria-selected")).toBe(
+        expect(wrapper.get('[data-testid="dock-tab-notes"]').attributes("aria-selected")).toBe(
             "false",
         );
         // Only the active panel is mounted (single active tab).
         expect(wrapper.find('[data-testid="dock-code-content"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="dock-changes-content"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="dock-notes-content"]').exists()).toBe(false);
     });
 
     it("emits the tab activation intent when another tab is clicked", async () => {
@@ -110,7 +109,7 @@ describe("WorkspaceDock", () => {
 
     it("右栏页签不再用 72px 最小宽（两个汉字在 360px 行内完整可见）", () => {
         const wrapper = mountDock();
-        for (const id of ["code", "changes", "monitor"]) {
+        for (const id of ["code", "notes", "monitor"]) {
             const item = wrapper.get(`[data-dock-tab-id="${id}"]`);
             expect(item.classes(), `${id} item 不得带 min-w-[72px]`).not.toContain("min-w-[72px]");
             expect(item.classes()).toContain("min-w-0");
@@ -145,25 +144,25 @@ describe("WorkspaceDock", () => {
         const wrapper = mountDock();
 
         // Every tab reserves the close slot; inactive tabs keep it visually
-        // hidden until hover/focus so the strip does not shift when selection changes.
-        expect(wrapper.find('[data-testid="dock-tab-close-changes"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="dock-tab-close-changes"]').classes()).toEqual(
+        // hidden until hover/focus so the strip does not shift when selection notes.
+        expect(wrapper.find('[data-testid="dock-tab-close-notes"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="dock-tab-close-notes"]').classes()).toEqual(
             expect.arrayContaining(["opacity-0", "group-hover:opacity-100"]),
         );
         await wrapper.get('[data-testid="dock-tab-close-code"]').trigger("click");
         expect(wrapper.emitted("close-tab")?.at(-1)).toEqual(["code"]);
 
         // Middle click anywhere on a tab closes it; other buttons do not.
-        await wrapper.get('[data-testid="dock-tab-changes"]').trigger("auxclick", { button: 0 });
+        await wrapper.get('[data-testid="dock-tab-notes"]').trigger("auxclick", { button: 0 });
         expect(wrapper.emitted("close-tab")).toHaveLength(1);
-        await wrapper.get('[data-testid="dock-tab-changes"]').trigger("auxclick", { button: 1 });
-        expect(wrapper.emitted("close-tab")?.at(-1)).toEqual(["changes"]);
+        await wrapper.get('[data-testid="dock-tab-notes"]').trigger("auxclick", { button: 1 });
+        expect(wrapper.emitted("close-tab")?.at(-1)).toEqual(["notes"]);
     });
 
     it("moves tabs beyond the visible limit into an overflow menu", async () => {
         const tabs = [
             { id: "code", label: "Code" },
-            { id: "changes", label: "Changes" },
+            { id: "notes", label: "Changes" },
             { id: "monitor", label: "Monitor" },
             { id: "alpha", label: "Alpha" },
             { id: "beta", label: "Beta" },
@@ -214,7 +213,7 @@ describe("WorkspaceDock", () => {
     it("keeps the overflow row's select and close affordances as sibling buttons too", async () => {
         const tabs = [
                 { id: "code", label: "Code" },
-                { id: "changes", label: "Changes" },
+                { id: "notes", label: "Changes" },
                 { id: "monitor", label: "Monitor" },
                 { id: "alpha", label: "Alpha" },
             ],
@@ -476,7 +475,7 @@ describe("WorkspaceDock", () => {
         expect(panel.classes()).not.toContain("absolute");
         expect(panel.classes()).not.toContain("shadow-xl");
         expect(wrapper.find('[data-testid="dock-resizer"]').exists()).toBe(false);
-        // The tab strip stays fully usable: focus only changes geometry.
+        // The tab strip stays fully usable: focus only notes geometry.
         expect(wrapper.findAll('[role="tab"]')).toHaveLength(3);
         expect(wrapper.get('[data-testid="dock-focus-toggle"]').attributes("aria-label")).toBe(
             "Restore layout",

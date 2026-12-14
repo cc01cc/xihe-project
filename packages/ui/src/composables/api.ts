@@ -13,7 +13,6 @@ import { policyApi } from "./api/policy";
 import { presetApi } from "./api/preset";
 import { orgApi } from "./api/org";
 import { workspaceApi } from "./api/workspace";
-import { workspaceCheckpointApi } from "./api/workspaceCheckpoint";
 import { fileApi } from "./api/file";
 import { credentialApi } from "./api/credential";
 import { miscApi } from "./api/misc";
@@ -181,15 +180,6 @@ export type {
     ApiWorkspaceMemberPermissionView,
     MxcInstallSnapshot,
 } from "./api/workspace";
-export {
-    normalizeWorkspaceCheckpoints,
-    normalizeWorkspaceCheckpointEvent,
-    normalizeCheckpointPreview,
-    normalizeCheckpointResult,
-    normalizeCheckpointCleanupResult,
-    normalizeWorkspaceGitStatus,
-    normalizeCheckpointRetention,
-} from "./api/workspaceCheckpoint";
 export { normalizeSafePolicySummary } from "./api/misc";
 export type { VersionModule, VersionInfo } from "./api/misc";
 
@@ -208,7 +198,6 @@ export const api = {
     ...presetApi,
     ...orgApi,
     ...workspaceApi,
-    ...workspaceCheckpointApi,
     ...fileApi,
     ...credentialApi,
     ...miscApi,

@@ -81,10 +81,6 @@ function mountList(messages: Message[], runs: SessionRunSummary[]) {
                     props: ["message", "showRetry"],
                     template: `<div data-testid="stub-message" :data-retry="showRetry ? 'true' : 'false'">{{ message.id }}</div>`,
                 },
-                RunCheckpointMarker: {
-                    props: ["runId", "sessionId"],
-                    template: `<div data-testid="stub-checkpoint" :data-run-id="runId" />`,
-                },
             },
         },
     });
@@ -322,7 +318,7 @@ describe("MessageList run grouping", () => {
         wrapper.unmount();
     });
 
-    it("keeps exactly one run-status owner and one checkpoint shell per run", () => {
+    it("keeps exactly one run-status owner per run", () => {
         const wrapper = mountList(
             [
                 message("a-user", RUN_A, "user"),
@@ -336,7 +332,6 @@ describe("MessageList run grouping", () => {
         // 终态由 run 头唯一承载；不再额外渲染第二枚重复芯片。
         expect(wrapper.findAll('[data-testid="run-header-status"]')).toHaveLength(1);
         expect(wrapper.findAll('[data-testid="message-terminated"]')).toHaveLength(0);
-        expect(wrapper.findAll('[data-testid="stub-checkpoint"]')).toHaveLength(1);
         // 单 run 仍保留原内容可见性；折叠只属于多 run 的既有语义。
         expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(3);
     });

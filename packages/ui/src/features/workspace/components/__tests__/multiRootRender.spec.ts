@@ -43,7 +43,6 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             ...actual.api,
             listDirectory: vi.fn<typeof apiModule.api.listDirectory>(),
             listWorkspaceNestedRepos: vi.fn<typeof apiModule.api.listWorkspaceNestedRepos>(),
-            getWorkspaceGitStatus: vi.fn<typeof apiModule.api.getWorkspaceGitStatus>(),
         },
     };
 });
@@ -90,7 +89,6 @@ beforeEach(() => {
         ],
     });
     mockedApi.listWorkspaceNestedRepos.mockResolvedValue([]);
-    mockedApi.getWorkspaceGitStatus.mockResolvedValue({ isRepository: false, entries: [] });
 });
 
 describe("多根渲染：投影决定平铺还是分组", () => {

@@ -3,7 +3,6 @@ import {
     ClipboardList,
     FileCode2,
     FolderTree,
-    GitCompare,
     Network,
     Settings2,
     Users,
@@ -20,7 +19,6 @@ import {
 const PANEL_ICONS: Readonly<Record<string, LucideIcon>> = {
     files: FolderTree,
     code: FileCode2,
-    changes: GitCompare,
     monitor: Activity,
     members: Users,
     delegation: Network,

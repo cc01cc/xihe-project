@@ -7,7 +7,6 @@ export const i18nRoot = "workspace";
 export const shardMessages = {
     "zh-Hans": {
         panelCode: "代码",
-        panelChanges: "变更",
         panelScratchpad: "私人记事本",
         // 首装种子工作区名对用户展示为本地化名称；数据库与 CP 种子保持原值。
         defaultName: "默认工作区",
@@ -18,7 +17,6 @@ export const shardMessages = {
             "每账号同时持有 1 个活动工作区 · 物理目录由系统按 hostRoot/workspaceId 派生，宿主机可直接访问",
         // 目录树的面板身份（右栏容器），树没有自己的容器行。
         panelFiles: "文件",
-        // 待提交读面只在「变更」面板（`diffPending*`），文件面板不镜像它。
         gitReadfaceLoadFailed: "仓库状态加载失败",
         // 会话头常显。**两半都要在** ——
         // 只写「无文件系统授权限制」会让人以为完全没有边界，而 host 模式下 cwd 仍受 grants 约束
@@ -68,17 +66,6 @@ export const shardMessages = {
         panelSessionConfig: "会话配置",
         panelAgents: "智能体",
         panelDelegation: "委派",
-        diffTabTimeline: "快照时间线",
-        diffTabPending: "待提交",
-        diffDifferenceNote: "两个列表可能不一致：快照变更与待提交状态来源不同，二者不会合并。",
-        diffRunChangedUnit: "个文件",
-        diffPendingLoading: "正在读取待提交状态…",
-        diffPendingLoadFailed: "待提交状态加载失败",
-        diffPendingRetry: "重试",
-        diffPendingNoRepo: "无待提交视图：当前工作区不是 Git 仓库。",
-        diffPendingEmpty: "没有待提交的变更。",
-        diffPendingCountUnit: "个文件",
-        diffRefresh: "刷新待提交状态",
         closePanel: "关闭辅助面板",
         dockTabs: "工作台面板",
         dockOverflow: "更多面板",
@@ -160,7 +147,6 @@ export const shardMessages = {
     },
     en: {
         panelCode: "Code",
-        panelChanges: "Changes",
         panelScratchpad: "Private notes",
         defaultName: "Default workspace",
         noWorkspaceTitle: "No workspace yet",
@@ -171,7 +157,6 @@ export const shardMessages = {
             "One active workspace per account · the host directory is derived from hostRoot/workspaceId and is directly reachable on the host",
         // The directory tree's panel identity inside the right container.
         panelFiles: "Files",
-        // The pending-commit read face lives in the Changes panel only (`diffPending*`).
         gitReadfaceLoadFailed: "Failed to load repository status",
         // Session-header annotation; both halves are mandatory (see zh comment).
         // The parenthetical must not say "workspace path boundary still applies" — the engine
@@ -221,18 +206,6 @@ export const shardMessages = {
         panelSessionConfig: "Session config",
         panelAgents: "Agents",
         panelDelegation: "Delegation",
-        diffTabTimeline: "Snapshot timeline",
-        diffTabPending: "Pending commit",
-        diffDifferenceNote:
-            "The lists may differ because snapshot changes and pending status have different sources; they are never merged.",
-        diffRunChangedUnit: "file(s)",
-        diffPendingLoading: "Reading git status…",
-        diffPendingLoadFailed: "Failed to load the pending-commit status",
-        diffPendingRetry: "Retry",
-        diffPendingNoRepo: "No pending-commit view: the current workspace is not a Git repository.",
-        diffPendingEmpty: "Nothing pending commit.",
-        diffPendingCountUnit: "file(s)",
-        diffRefresh: "Refresh pending-commit status",
         closePanel: "Close the auxiliary panel",
         dockTabs: "Workbench panels",
         dockOverflow: "More panels",

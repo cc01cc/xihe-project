@@ -32,7 +32,6 @@ export const EventKeys = {
     TOOL_EXEC_DENIED: eventKey("tool_exec_denied", "approval", "sse"),
     DERIVED_STATE_CHANGED: eventKey("derived_state_changed", "notifications", "sse"),
     CONTEXT_SOURCES_CHANGED: eventKey("context_sources_changed", "context", "sse"),
-    RUN_CHECKPOINT: eventKey("run_checkpoint", "chat", "sse"),
     USAGE: eventKey("usage", "chat", "sse"),
     CONTEXT_OVERFLOW_RETRY: eventKey("context_overflow_retry", "context", "sse"),
     CONTEXT_COMPACTION_CIRCUIT: eventKey("context_compaction_circuit", "context", "sse"),

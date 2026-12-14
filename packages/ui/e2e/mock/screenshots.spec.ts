@@ -76,10 +76,10 @@ const readinessLandmarks: Record<string, { testId: string } | { selector: string
     // 知识库缺口页（G3：无实体/无列表/无详情，只解释缺口并给出口）。
     "resources-knowledge": { testId: "resources-knowledge-gap" },
     // /settings/data 不是配置域页（router/index.ts:159-164 → DataControlsView，实例运维面）：
-    // 标题是静态的，真正的「已落地」信号是保留策略卡进入三态之一（有数据 / 报错 / 无工作区）。
+    // 标题是静态的，真正的「已落地」信号是权限门落定（有 atom ⇒ 控件挂载；无 atom ⇒ 403 卡片）。
     "settings-data": {
         selector:
-            '[data-testid="settings-checkpoint-constants"], [data-testid="settings-checkpoint-error"], [data-testid="settings-checkpoint-no-workspace"]',
+            '[data-testid="settings-data-export-settings"], [data-testid="settings-atom-denied"]',
     },
     "settings-monitoring": { testId: "settings-monitoring-heading" },
     // 工作区壳：页签栏以下唯一的路由容器（AppLayout）。

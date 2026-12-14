@@ -19,7 +19,6 @@ import MessageItem from "./MessageItem.vue";
 import ContextTruncationNotice from "./ContextTruncationNotice.vue";
 import MessageSearch from "./MessageSearch.vue";
 import RunGroupHeader from "./RunGroupHeader.vue";
-import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import RunAnchorItem from "./RunAnchorItem.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import type { AgentContextTruncation } from "../composables/useSSE";
@@ -152,7 +151,6 @@ const emit = defineEmits<{
     delete: [id: string];
     retry: [id: string];
     branch: [id: string];
-    revert: [sliceRef: string];
     loadOlder: [];
     /** 点击 anchor ⇒ 进入对应子会话（路由由 ChatPanel 决定）。 */
     openSession: [sessionId: string];
@@ -201,7 +199,7 @@ const entries = computed(() => dateEntriesFor(filteredMessages.value));
 /**
  * 同一 runId 的消息归入一个逻辑组，即使它们被其它 run 的消息隔开。显示时只在首次出现处
  * 渲染一个 header，消息行仍按原始时间顺序排列，不把后出现的同 run 消息搬到前面。
- * run 容器是终态、checkpoint、恢复/重试的唯一 owner。
+ * run 容器是终态、恢复/重试的唯一 owner。
  */
 const runsById = computed(() => {
     const map = new Map<string, SessionRunSummary>();
@@ -630,12 +628,6 @@ watch(
                                             row.groupMessages[0]?.sessionId,
                                         )
                                     "
-                                />
-                                <RunCheckpointMarker
-                                    :run-id="row.header.runId"
-                                    :session-id="row.groupMessages[0]?.sessionId"
-                                    :run-status="row.header.status"
-                                    @revert="emit('revert', $event)"
                                 />
                                 <ContextTruncationNotice
                                     :truncation="truncationFor(row.header.runId)"

@@ -5,7 +5,7 @@ import MobileChangesSheet from "../MobileChangesSheet.vue";
 import SheetContent from "../../../../components/ui/sheet/SheetContent.vue";
 
 /**
- * （WCAG 2.4.3）：移动 changes/monitor 抽屉关闭后，焦点必须落在**常驻**的
+ * （WCAG 2.4.3）：移动辅助面板抽屉关闭后，焦点必须落在**常驻**的
  * `workspace-toolbar-more-mobile`，不能落到 `body`。
  *
  * <p>为什么这条要单独钉：入口在工具条溢出菜单里，`overflowNav()` 选中即关菜单 ⇒ 触发元素被卸载，
@@ -13,15 +13,14 @@ import SheetContent from "../../../../components/ui/sheet/SheetContent.vue";
  */
 const MORE_TRIGGER = '[data-testid="workspace-toolbar-more-mobile"]';
 
-function mountSheet(tab: "changes" | "monitor" | "notes") {
+function mountSheet(tab: "monitor" | "notes") {
     return mount(MobileChangesSheet, {
-        props: { open: true, workspaceId: "ws-1", sessionId: "sess-1", tab },
+        props: { open: true, sessionId: "sess-1", tab },
         attachTo: document.body,
         global: {
             plugins: [i18n],
             // 面板体与本判据无关（各自有独立 spec），替身掉以免拖进 store / API。
             stubs: {
-                WorkspaceChangesPanel: true,
                 SessionParticipantsPanel: true,
                 SessionMonitorPanel: true,
                 ScratchpadView: true,
@@ -43,7 +42,7 @@ afterEach(() => {
 });
 
 describe("MobileChangesSheet 关闭后的焦点归还", () => {
-    for (const tab of ["changes", "monitor"] as const) {
+    for (const tab of ["monitor"] as const) {
         it(`${tab}：Esc/关闭后 activeElement = 常驻 more 按钮（不是 body）`, async () => {
             const trigger = addPersistentTrigger();
             const wrapper = mountSheet(tab);
@@ -62,7 +61,7 @@ describe("MobileChangesSheet 关闭后的焦点归还", () => {
 
     it("handler 契约：有常驻触发器 ⇒ preventDefault（reka 不再抢回）并聚焦它", async () => {
         const trigger = addPersistentTrigger();
-        const wrapper = mountSheet("changes");
+        const wrapper = mountSheet("monitor");
         await flushPromises();
 
         const event = new Event("closeAutoFocus", { cancelable: true });
@@ -76,7 +75,7 @@ describe("MobileChangesSheet 关闭后的焦点归还", () => {
     });
 
     it("handler 契约：没有常驻触发器 ⇒ 不 preventDefault，保留 reka 默认回位（files/chat 不被带坏）", async () => {
-        const wrapper = mountSheet("changes");
+        const wrapper = mountSheet("monitor");
         await flushPromises();
         expect(document.querySelector(MORE_TRIGGER)).toBeNull();
 
@@ -105,7 +104,7 @@ describe("MobileChangesSheet 关闭后的焦点归还", () => {
         const tablist = wrapper.get('[role="tablist"]');
         expect(tablist.classes()).toContain("overflow-x-auto");
 
-        for (const id of ["monitor", "changes", "members", "notes"]) {
+        for (const id of ["monitor", "members", "notes"]) {
             const tab = wrapper.get(`[data-testid="mobile-aux-tab-${id}"]`);
             expect(tab.classes(), id).toContain("shrink-0");
             expect(tab.classes(), id).toContain("whitespace-nowrap");

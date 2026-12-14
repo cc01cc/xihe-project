@@ -149,7 +149,6 @@ const stubs = {
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },
@@ -521,7 +520,7 @@ describe("WorkspaceWorkbench 树列 splitter 退场", () => {
      * TREE_COLLAPSED_WIDTH 的 rail」，并显式断言 `workspace-aux-panel` 不渲染 —— 它钉住的
      * 正是「折叠树 ⇒ 整个右栏消失」这个回归：真浏览器实测（1920×1080，dockTabs=[files,monitor,code]）
      * 折叠后右栏行、`workspace-aux-panel`、`dock-active-panel` 全为 false，`dock-tab-code|monitor`
-     * 命中 0 ⇒ monitor/code/changes 一并不可达。
+     * 命中 0 ⇒ monitor/code 一并不可达。
      *
      * <p>现行语义：**折叠 = files 这个面板体收成 rail**，右栏与其余页签照常渲染；折叠**不回收列宽**，
      * 这是裁定接受的取舍（腾空间走单栏切换，两件事不混）。</p>

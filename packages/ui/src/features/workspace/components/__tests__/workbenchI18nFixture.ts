@@ -14,7 +14,6 @@ export const workbenchI18nMessages = {
     en: {
         workspace: {
             panelCode: "Code",
-            panelChanges: "Changes",
             panelMonitor: "Monitor",
             panelAgents: "Agents",
             panelDelegation: "Delegation",

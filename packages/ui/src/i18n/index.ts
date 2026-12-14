@@ -30,7 +30,6 @@ import { shardMessages as chatDerivedStateMessages } from "./messages/chat-deriv
 import { shardMessages as chatToolJobsMessages } from "./messages/chat-tool-jobs";
 import { shardMessages as chatApprovalContextMessages } from "./messages/chat-approval-context";
 import { shardMessages as chatParticipantResourcesMessages } from "./messages/chat-participant-resources";
-import { shardMessages as chatCheckpointMessages } from "./messages/chat-checkpoint";
 import { shardMessages as resourcesMessages } from "./messages/resources";
 import { shardMessages as resourcesConfigPanelsMessages } from "./messages/resources-config-panels";
 import { messages as settingsLlmMessages } from "./messages/settingsLlm";
@@ -119,7 +118,6 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "chat", bundle: chatToolJobsMessages },
     { root: "chat", bundle: chatApprovalContextMessages },
     { root: "chat", bundle: chatParticipantResourcesMessages },
-    { root: "chat", bundle: chatCheckpointMessages },
     { root: "resources", bundle: resourcesMessages },
     { root: "resources", bundle: resourcesConfigPanelsMessages },
     // settings 域：10 个语义族分片，按清单顺序拼接

@@ -34,7 +34,6 @@ vi.mock("../../../../stores/auth", () => ({
 }));
 
 const MENU_ITEMS = [
-    "workspace-toolbar-more-changes",
     "workspace-toolbar-more-notes",
     "workspace-toolbar-more-monitor",
     "workspace-toolbar-more-members",

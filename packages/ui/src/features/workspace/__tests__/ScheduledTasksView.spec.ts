@@ -225,7 +225,7 @@ describe("ScheduledTasksView list rendering", () => {
      * <p>判据四件事：① 可读文案在（且就是 unknownCode 兜底句）；② 正文不含 `API error \d+`；
      * ③ **正向**：错误码在屏上可见且可复制；④ 原始 detail 收进默认折叠（可展开、原文不丢）。</p>
      *
-     * <p>形态与设置区诊断面（`DataControlsView` / `WorkspaceChangesPanel`）同一套：copy 段
+     * <p>形态与设置区诊断面（`DataControlsView`）同一套：copy 段
      * 用 copy / code 单列 / detail 进 vendor Collapsible。**不手拼 ``${code}: ${detail}``**。</p>
      */
     it("错误码与原始 detail 同在默认折叠的诊断区，展开后可看可复制", async () => {

@@ -347,8 +347,8 @@ describe("静态 context 页签不存在", () => {
     it("no longer treats context as a dock tab id", () => {
         expect(DOCK_TAB_IDS).not.toContain("context");
         expect(isDockTabId("context")).toBe(false);
-        // 右栏有 `audit` 一项；既有 7 项顺序未动（顺序判据在下方逐项钉住）。
-        expect(DOCK_TAB_IDS).toHaveLength(8);
+        // 右栏有 `audit` 一项；既有 6 项顺序未动（顺序判据在下方逐项钉住）。
+        expect(DOCK_TAB_IDS).toHaveLength(7);
         expect(isDockTabId("approval")).toBe(false);
     });
 
@@ -360,11 +360,10 @@ describe("静态 context 页签不存在", () => {
         expect(defaultWorkspaceLayout().dockTabs).toEqual([]);
     });
 
-    it("audit 只追加在既有 7 项之后，不重排", () => {
+    it("audit 只追加在既有 6 项之后，不重排", () => {
         expect(DOCK_TAB_IDS).toEqual([
             "files",
             "code",
-            "changes",
             "notes",
             "monitor",
             "members",

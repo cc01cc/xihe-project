@@ -2,7 +2,6 @@ import { ref, onUnmounted, getCurrentInstance, toValue, type MaybeRefOrGetter } 
 import { getActivePinia } from "pinia";
 import { i18n } from "../../../../i18n";
 import { useAgentStore } from "../../../../stores/agent";
-import { useCheckpointStore } from "../../../../stores/checkpoint";
 import { useChatStore } from "../stores/chat.ts";
 import { logger } from "../../../../lib/logger";
 import { chatTransport } from "../../../../services/chatTransport";
@@ -42,11 +41,6 @@ export type SessionStreamState = "connected" | "reconnecting" | "disconnected";
 function getAgentStoreOrNull() {
     const pinia = getActivePinia();
     return pinia ? useAgentStore(pinia) : null;
-}
-
-function getCheckpointStoreOrNull() {
-    const pinia = getActivePinia();
-    return pinia ? useCheckpointStore(pinia) : null;
 }
 
 function getChatStoreOrNull() {
@@ -193,7 +187,6 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         error,
         clearStreamTimeout,
         anyContentStarted,
-        checkpointStore: () => getCheckpointStoreOrNull(),
         activeSessionId: () => activeSessionId,
         sessionIdValue: () => toValue(sessionId),
         logger,

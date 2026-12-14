@@ -301,7 +301,6 @@ describe("G3 会话页有容器（反分支）", () => {
         const stubs = {
             FileTreePanel: { template: '<div data-testid="file-tree-stub" />' },
             FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-            WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
             SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
             SessionContextPanel: { template: '<div data-testid="session-context-panel-stub" />' },
         };

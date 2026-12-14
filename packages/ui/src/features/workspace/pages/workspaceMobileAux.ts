@@ -1,9 +1,9 @@
 import type { Ref } from "vue";
 
-export type MobileAuxTab = "monitor" | "changes" | "members" | "notes";
+export type MobileAuxTab = "monitor" | "members" | "notes";
 
 /**
- * 移动端右侧附加面板（monitor / changes / members / notes）的开合纪律。
+ * 移动端右侧附加面板（monitor / members / notes）的开合纪律。
  *
  * <p>四条入口共享同一条切换语义：桌面视口一律忽略；同一 tab 再点一次收起；
  * 点别的 tab 时改选中而不是先收起再展开 —— 只有一份状态，避免模板里各写一遍 if。</p>
@@ -26,7 +26,6 @@ export function createMobileAuxToggles(deps: {
     }
 
     return {
-        toggleChanges: () => toggle("changes"),
         toggleNotes: () => toggle("notes"),
         toggleMonitor: () => toggle("monitor"),
         toggleMembers: () => toggle("members"),

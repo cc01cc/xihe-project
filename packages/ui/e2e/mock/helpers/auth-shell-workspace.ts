@@ -1,5 +1,5 @@
 /**
- * 页面壳桩③：工作区读面（jobs/environment/git-status/定时任务/成员/凭据）。 注册位置保持在兜底路由之后（LIFO 语义见 auth.ts 头注释）。
+ * 页面壳桩③：工作区读面（jobs/environment/定时任务/成员/凭据）。 注册位置保持在兜底路由之后（LIFO 语义见 auth.ts 头注释）。
  *
  * <p>由 `helpers/auth.ts` 拆分而来；入口与注册顺序的说明见 auth.ts 头注释。
  */
@@ -33,25 +33,6 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
         const url = new URL(route.request().url());
         const workspaceId = url.pathname.split("/")[4] ?? MOCK_WORKSPACE_ID;
         await fulfilJson(route, mockWorkspaceEnvironment(workspaceId));
-    });
-
-    // 文件树是**右栏 `files` 面板**；
-    // 打开「变更」面板的「待提交」tab 时，`WorkspaceChangesPanel.vue` 会打这条路
-    // （→ `api.getWorkspaceGitStatus`）。
-    // 没有桩就落 `**/api/v1/**` 的 404 兜底 ⇒ `page-failures` 三通道门把整条用例判红：
-    // 实测 20+ 条**正文断言全过**、
-    // 红只来自这一条 404（红点落点与根因相距最远的那类假红）。
-    // 形状照 `docs/api/openapi.yaml` 的 `GET /workspaces/{workspaceId}/git-status`
-    // （required `isRepository` / `entries`，entry `{status, path}`）：**非 Git 工作区**的
-    // 合法读数就是 `isRepository:false` + 空 entries —— 不虚构脏文件（脏文件数会改文件树徽标，
-    // 那属于各 spec 自己的夹具面；spec 内后注册的 `page.route` 照旧覆盖本桩）。
-    // ⚠️ **新增工作台 spec 的硬规矩**：任何 `goto("/workspace/**")` 且会打开「变更」面板
-    // 「待提交」tab 的用例都必须经 `setupMockAuth()`（本桩在这里）；自己拼 `page.route` 的，
-    // 同批补一条 `git-status` 桩。缺桩 = 正文断言全过却被三通道门判红（假红），排查入口见
-    // `e2e/README.md` §「公共桩：待提交 tab 打 git-status」。
-    await page.route("**/api/v1/workspaces/*/git-status", async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        await fulfilJson(route, { isRepository: false, entries: [] });
     });
 
     // 定向读数：`GET /workspaces/{id}/scheduled-tasks?size=200` 缺桩时会落到真

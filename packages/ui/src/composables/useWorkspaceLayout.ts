@@ -45,7 +45,6 @@ export const DOCK_INLINE_MIN_VIEWPORT = 1800;
 export const DOCK_TAB_IDS = [
     "files",
     "code",
-    "changes",
     "notes",
     "monitor",
     "members",

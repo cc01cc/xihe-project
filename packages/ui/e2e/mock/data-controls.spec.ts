@@ -114,12 +114,9 @@ test.describe("Data Controls", () => {
                 }),
             );
         });
-        let retentionRequests = 0;
-        await page.route("**/api/v1/**", (route) => {
-            // 判据②：无权限整页 403 ⇒ 连保留期取数都不该发。
-            if (route.request().url().includes("/checkpoints/retention")) retentionRequests++;
-            return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
-        });
+        await page.route("**/api/v1/**", (route) =>
+            route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
+        );
         // 可达性实测：本 spec **不加**会话集合桩 —— 2 条执行用例 passed、探针 0 命中（/settings/data）。
         // 兜底 `200 {}` 因此不会吞掉合法会话调用（没发就没得吞）。若将来路由/布局改动让它开始发，
         // 在兜底**之后**补两形态正则桩（非 GET fallback），别改断言或放宽 console 门。
@@ -137,7 +134,6 @@ test.describe("Data Controls", () => {
         await expect(page.getByTestId("settings-data-export-chats")).toHaveCount(0);
         await expect(page.getByTestId("settings-data-import")).toHaveCount(0);
         await expect(page.getByTestId("settings-data-import-file")).toHaveCount(0);
-        expect(retentionRequests).toBe(0);
     });
 
     // 判据落在**行为**上 —— 点「导出会话」不发 `/config/export`、不产生

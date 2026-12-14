@@ -8,7 +8,6 @@ import type * as transportModule from "@/services/chatTransport";
 import { useSSE } from "../composables/useSSE.ts";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
-import { useCheckpointStore } from "../../../../stores/checkpoint";
 import { clearTransportLive } from "../transportLive";
 import { ApiError } from "../../../../composables/api";
 
@@ -349,49 +348,6 @@ describe("useSSE", () => {
             replayed: true,
             policy,
         });
-    });
-
-    it("merges run_checkpoint events into the checkpoint store", async () => {
-        const transport = createTransportController(),
-            { connect } = useSSE(SESSION_ID);
-        connect();
-        await flushPromises();
-
-        await transport.simulateMessage(
-            "run_checkpoint",
-            JSON.stringify({
-                runId: RUN_ID,
-                sessionId: SESSION_ID,
-                state: "captured",
-                changedCount: 5,
-                sliceRef: "refs/xihe/workspace/slice-a",
-                revert: null,
-            }),
-        );
-
-        const record = useCheckpointStore().getEvent(RUN_ID);
-        expect(record?.state).toBe("captured");
-        expect(record?.changedCount).toBe(5);
-        expect(record?.sessionId).toBe(SESSION_ID);
-    });
-
-    it("drops run_checkpoint events that belong to another session", async () => {
-        const transport = createTransportController(),
-            { connect } = useSSE(SESSION_ID);
-        connect();
-        await flushPromises();
-
-        await transport.simulateMessage(
-            "run_checkpoint",
-            JSON.stringify({
-                runId: RUN_ID,
-                sessionId: "some-other-session",
-                state: "captured",
-                changedCount: 5,
-            }),
-        );
-
-        expect(useCheckpointStore().getEvent(RUN_ID)).toBeUndefined();
     });
 
     it("drops late approval events after the agent store epoch changes", async () => {

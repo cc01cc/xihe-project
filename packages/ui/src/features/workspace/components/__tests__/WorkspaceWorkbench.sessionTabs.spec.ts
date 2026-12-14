@@ -150,7 +150,6 @@ const stubs = {
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },
@@ -552,12 +551,12 @@ describe("WorkspaceWorkbench · 会话级页签", () => {
             ]),
         );
 
-        workbench.openDockTab("pane:main:changes");
+        workbench.openDockTab("pane:main:audit");
         await flushPromises();
         await expectStored(() =>
             expect(storedMainScope("workspace-1", "session-2").tabs).toEqual([
                 "session:session-2:chat",
-                "pane:main:changes",
+                "pane:main:audit",
             ]),
         );
 

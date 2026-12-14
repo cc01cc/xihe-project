@@ -10,19 +10,12 @@ import { expect, type Locator, type Page } from "@playwright/test";
  */
 
 /**
- * dock 面板类型 = `WorkspaceDock.vue` 右页签行「+」菜单的 **7** 个可选类型。
+ * dock 面板类型 = `WorkspaceDock.vue` 右页签行「+」菜单的 **6** 个可选类型。
  *
  * context 信息只留在 session-config 面板（`dock-tab-pane:right:session-config:<sid>`，
  * 它不是静态类型，不属本联合）。
  */
-export type DockPanelId =
-    | "files"
-    | "code"
-    | "changes"
-    | "monitor"
-    | "members"
-    | "agents"
-    | "delegation";
+export type DockPanelId = "files" | "code" | "monitor" | "members" | "agents" | "delegation";
 
 /** 默认等待预算：与各 spec 的 EXPECT_TIMEOUT_MS 同档。 */
 const DEFAULT_TIMEOUT_MS = 15_000;

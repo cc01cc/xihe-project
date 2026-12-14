@@ -102,6 +102,7 @@ export const shardMessages = {
         approvalTargetUnspecified: "未提供目标",
         approvalExpiredRecover: "回到原会话重新发起",
         approvalExpiredRecompose: "请重新发起刚才的审批（目标：{target}）。",
+        approvalAutoOffFailed: "关闭自动放行失败，自动放行仍然开启，请重试",
     },
     en: {
         backToChat: "← Back to Session",
@@ -215,5 +216,6 @@ export const shardMessages = {
         approvalTargetUnspecified: "No target provided",
         approvalExpiredRecover: "Return to the session and start again",
         approvalExpiredRecompose: "Please start the earlier approval again (target: {target}).",
+        approvalAutoOffFailed: "Could not turn off auto allow; it is still on. Please retry.",
     },
 };

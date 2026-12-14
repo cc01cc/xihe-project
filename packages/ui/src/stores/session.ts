@@ -11,7 +11,6 @@ import type {
 } from "../types";
 import { i18n } from "../i18n";
 import { useAgentStore } from "./agent";
-import { useCheckpointStore } from "./checkpoint";
 
 function getTimeGroup(dateStr: string): "today" | "yesterday" | "earlier" {
     const date = new Date(dateStr),
@@ -157,7 +156,6 @@ export const useSessionStore = defineStore("session", () => {
         error.value = null;
         attachments.value = {};
         fileContexts.value = {};
-        useCheckpointStore().clearForUserSwitch();
     }
 
     async function loadSessions(

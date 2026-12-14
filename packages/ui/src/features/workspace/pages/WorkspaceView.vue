@@ -93,11 +93,10 @@ const selectedAgentPrincipalId = ref(""),
     creatingAgentSession = ref(false);
 
 // ── The workbench owns the workspace layout ─────────────────────────────────────────────
-// The file tree and the right dock (code / changes / monitor) live in
+// The file tree and the right dock (code / monitor) live in
 // `WorkspaceWorkbench`; this page is data assembly + dialogs + the routed
 // center content. Dock state is per workspace and survives session switches.
 const {
-    toggleChanges: handleToggleChanges,
     toggleNotes: handleToggleNotes,
     toggleMonitor: handleToggleMonitor,
     toggleMembers: handleToggleMembers,
@@ -458,7 +457,7 @@ watch([workspaceId, routeSessionId], () => {
 });
 
 // 移动端宿主是 dock 的替身：结构上只在移动视口渲染；这里的 watch 只负责收起遗留的 sheet 状态。
-// changes/monitor 入口在溢出菜单里，关闭焦点需显式 @close-auto-focus 还给触发按钮。
+// notes/monitor 入口在溢出菜单里，关闭焦点需显式 @close-auto-focus 还给触发按钮。
 watch(isMobileViewport, (mobile) => {
     if (mobile) return;
     showMobileFiles.value = false;
@@ -505,7 +504,7 @@ watch(isMobileViewport, (mobile) => {
             在该形态渲染 `FileEditor` + sheets，右栏整列不存在；且壳层 `mobile-sidebar-toggle`
             是 `fixed right-3 top-3` 的 36px 按钮，与本按钮的顶右角直接重叠，真实指针点击
             落在导航键上（375×812 实测），aria 与图标都不会翻。移动端右栏的替身是
-            `WorkspaceToolbar` 的 files/monitor/changes 三个 sheet 入口。
+            `WorkspaceToolbar` 的 files/notes/monitor 三个 sheet 入口。
         -->
         <div
             data-testid="session-topbar"
@@ -576,7 +575,6 @@ watch(isMobileViewport, (mobile) => {
                 :mobile-aux-tab="mobileAuxTab"
                 @agents="handleOpenAgentsPanel"
                 @files="showMobileFiles = true"
-                @mobile-toggle-changes="handleToggleChanges"
                 @mobile-toggle-notes="handleToggleNotes"
                 @mobile-toggle-monitor="handleToggleMonitor"
                 @mobile-toggle-members="handleToggleMembers"
@@ -682,7 +680,6 @@ watch(isMobileViewport, (mobile) => {
             v-if="isMobileViewport"
             :open="showMobileChanges"
             :session-id="sessionId"
-            :workspace-id="workspaceId"
             :tab="mobileAuxTab"
             @update:tab="mobileAuxTab = $event"
             @close="showMobileChanges = false"

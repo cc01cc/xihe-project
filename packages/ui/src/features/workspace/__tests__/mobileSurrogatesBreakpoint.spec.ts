@@ -28,7 +28,7 @@ import MobileChatSheet from "../components/MobileChatSheet.vue";
  *
  * ## 三种替身的现状
  * - **文件替身**：跨断点后 `workspace-tree-head` 必须**恰好 1 个**（替身收回、树只挂一次）。
- * - **监控/改动替身**：跨断点后 `mobile-changes-sheet` **仍挂载**、桌面 dock 也起了 ⇒ **宿主共存**成立；
+ * - **监控替身**：跨断点后 `mobile-changes-sheet` **仍挂载**、桌面 dock 也起了 ⇒ **宿主共存**成立；
  *   同名节点是否出现取决于桌面 dock 是否正好展开到同一面板（默认 collapsed）。
  * - **成员替身**：收口由 `MobileChatSheet.isMobile` 提供，这里只补"覆盖到它"的判据。
  */
@@ -81,9 +81,6 @@ vi.mock("../../../composables/api", async (importOriginal) => {
 // 面板替身：保留各面板**真实的根 testid**，让"同一面板被挂载几次"可数。
 vi.mock("../components/FileTreePanel.vue", () => ({
     default: { template: '<div data-testid="workspace-tree-head" />' },
-}));
-vi.mock("../components/WorkspaceChangesPanel.vue", () => ({
-    default: { template: '<div data-testid="workspace-changes-panel" />' },
 }));
 vi.mock("../monitor/SessionMonitorPanel.vue", () => ({
     default: { template: '<div data-testid="session-monitor-panel" />' },
@@ -309,7 +306,7 @@ describe("移动替身的跨断点收口", () => {
         expect(count("workspace-tree-head")).toBe(1);
     });
 
-    it("监控/改动替身跨断点必须收回：`mobile-changes-sheet` 在桌面分支起来后不再挂载", async () => {
+    it("监控替身跨断点必须收回：`mobile-changes-sheet` 在桌面分支起来后不再挂载", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();

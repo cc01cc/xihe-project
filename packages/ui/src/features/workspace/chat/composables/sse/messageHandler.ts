@@ -2,10 +2,7 @@
 import type { EventSourceMessage } from "@microsoft/fetch-event-source";
 import type { ToolCall } from "../../../../../types";
 import { normalizeToolEntityRefs } from "../../../../../lib/toolEntityRefs";
-import {
-    normalizeApprovalRequest,
-    normalizeWorkspaceCheckpointEvent,
-} from "../../../../../composables/api";
+import { normalizeApprovalRequest } from "../../../../../composables/api";
 import { EventKeys } from "../../eventKeys.ts";
 import {
     normalizeDiagnostics,
@@ -20,7 +17,6 @@ import { applyTransportAttempt, applyTransportProgress } from "../../transportLi
 import { localizedErrorText as errorText } from "./errorText";
 import type { useAgentStore } from "../../../../../stores/agent";
 import type { useChatStore } from "../../stores/chat.ts";
-import type { useCheckpointStore } from "../../../../../stores/checkpoint";
 import type { Ref } from "vue";
 import type { SSEErrorPayload, SSECallbacks } from "./types";
 
@@ -29,7 +25,6 @@ export interface SseHandlerContext {
     error: Ref<string | null>;
     clearStreamTimeout: () => void;
     anyContentStarted: () => boolean;
-    checkpointStore: () => ReturnType<typeof useCheckpointStore> | null;
     agentStore: ReturnType<typeof useAgentStore> | null;
     chatStore: () => ReturnType<typeof useChatStore> | null;
     runScopes: Map<string, { contentStarted: boolean }>;
@@ -298,18 +293,6 @@ export function handleSseMessage(msg: EventSourceMessage, ctx: SseHandlerContext
                 ctx.logger.warn("Failed to parse SSE status event");
             }
             ctx.notifySessionEvent(activeSessionId ?? sessionIdNow);
-            break;
-
-        // The workspace checkpoint list is durable; this event only refreshes the local slice marker.
-        case EventKeys.RUN_CHECKPOINT.key:
-            ctx.resetStreamTimeout();
-            try {
-                const data = JSON.parse(msg.data) as Record<string, unknown>,
-                    event = normalizeWorkspaceCheckpointEvent(data, activeSessionId ?? "");
-                if (event) ctx.checkpointStore()?.mergeEvent(event);
-            } catch {
-                ctx.logger.warn("Failed to parse SSE run_checkpoint event");
-            }
             break;
 
         // Bounded provider-attempt telemetry. The live mirror is diagnostic side-channel state;

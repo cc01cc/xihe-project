@@ -358,22 +358,6 @@ export function agentTemplatesResponse(layer: string | null, workspaceId: string
 }
 
 /**
- * `GET /api/v1/workspaces/{id}/checkpoints/retention` —— 四个**非负整数**，缺一个就会让
- * `normalizeCheckpointRetention` 抛 `Invalid checkpoint retention response`
- * （`src/composables/api.ts:1934-1949`，调用方故意让异常冒出来）。
- *
- * <p>给的是「未设上限、无历史」的中性值：`maxRuns`/`ttlDays` = 0 表示不限制，`currentRuns`/
- * `currentRefs` = 0 表示当前没有检查点行。**不编**一个看起来有数据的上限，否则页面上会显示
- * 一个假的配额。</p>
- */
-export const CHECKPOINT_RETENTION_FIXTURE = {
-    maxRuns: 0,
-    ttlDays: 0,
-    currentRuns: 0,
-    currentRefs: 0,
-} as const;
-
-/**
  * `GET /api/v1/context/{sessionId}/sources` → **单对象**（不是数组）
  * `{ sourceKey, status, hashPrefix, envBranch?, envHead? }`
  * （`src/composables/api.ts:3391-3399`；CP `ContextPublicController:66-68` 只给元数据、永不带正文）。

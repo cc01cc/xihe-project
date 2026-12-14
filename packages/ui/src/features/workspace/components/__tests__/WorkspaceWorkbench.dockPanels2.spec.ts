@@ -149,7 +149,6 @@ const stubs = {
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },
@@ -443,18 +442,18 @@ describe("WorkspaceWorkbench skeleton (part 2/3)", () => {
         const wrapper = mountWorkbench();
         await flushPromises();
 
-        // Strip order: code, changes, monitor.
+        // Strip order: code, files, monitor.
         await openPanel(wrapper, "code");
-        await openPanel(wrapper, "changes");
+        await openPanel(wrapper, "files");
         await openPanel(wrapper, "monitor");
         expect(wrapper.findAll(DOCK_TAB)).toHaveLength(3);
 
         // Close the middle tab while it is active: its right neighbour takes over.
-        await wrapper.get('[data-testid="dock-tab-changes"]').trigger("click");
-        expect(wrapper.get('[data-testid="dock-tab-changes"]').attributes("aria-selected")).toBe(
+        await wrapper.get('[data-testid="dock-tab-files"]').trigger("click");
+        expect(wrapper.get('[data-testid="dock-tab-files"]').attributes("aria-selected")).toBe(
             "true",
         );
-        await wrapper.get('[data-testid="dock-tab-close-changes"]').trigger("click");
+        await wrapper.get('[data-testid="dock-tab-close-files"]').trigger("click");
         expect(wrapper.get('[data-testid="dock-tab-monitor"]').attributes("aria-selected")).toBe(
             "true",
         );

@@ -27,14 +27,13 @@ const props = defineProps<{
     sessionId: string | null;
     isMobile: boolean;
     mobileChangesOpen?: boolean;
-    mobileAuxTab?: "monitor" | "changes" | "members" | "notes";
+    mobileAuxTab?: "monitor" | "members" | "notes";
     useDockview?: boolean;
 }>();
 
 const emit = defineEmits<{
     agents: [];
     files: [];
-    "mobile-toggle-changes": [];
     "mobile-toggle-notes": [];
     "mobile-toggle-monitor": [];
     "mobile-toggle-members": [];
@@ -101,14 +100,9 @@ const deepLinks = useWorkbenchDeepLinks({
 });
 
 function emitMobileToggle(
-    event:
-        | "mobile-toggle-changes"
-        | "mobile-toggle-notes"
-        | "mobile-toggle-monitor"
-        | "mobile-toggle-members",
+    event: "mobile-toggle-notes" | "mobile-toggle-monitor" | "mobile-toggle-members",
 ): void {
-    if (event === "mobile-toggle-changes") emit("mobile-toggle-changes");
-    else if (event === "mobile-toggle-notes") emit("mobile-toggle-notes");
+    if (event === "mobile-toggle-notes") emit("mobile-toggle-notes");
     else if (event === "mobile-toggle-monitor") emit("mobile-toggle-monitor");
     else emit("mobile-toggle-members");
 }
@@ -116,14 +110,6 @@ function emitMobileToggle(
 function handleToggleCode(): void {
     if (props.isMobile) return;
     toggleDockTab("code");
-}
-
-function handleToggleChanges(): void {
-    if (props.isMobile) {
-        emitMobileToggle("mobile-toggle-changes");
-        return;
-    }
-    toggleDockTab("changes");
 }
 
 function handleToggleNotes(): void {
@@ -158,7 +144,6 @@ const {
     dockOpen,
     activeDockTab,
     codeOpen,
-    changesOpen,
     monitorOpen,
     membersOpen,
     delegationOpen,
@@ -292,9 +277,6 @@ defineExpose({
         <WorkspaceToolbar
             :workspace-id="workspaceId"
             :code-open="isMobile ? false : codeOpen"
-            :changes-open="
-                isMobile ? (mobileChangesOpen ?? false) && mobileAuxTab === 'changes' : changesOpen
-            "
             :monitor-open="
                 isMobile ? (mobileChangesOpen ?? false) && mobileAuxTab === 'monitor' : monitorOpen
             "
@@ -306,7 +288,6 @@ defineExpose({
             :files-open="isMobile ? false : dockOpen && filesPanelOpen"
             @toggle-files="toggleDockTab('files')"
             @toggle-code="handleToggleCode"
-            @toggle-changes="handleToggleChanges"
             @toggle-notes="handleToggleNotes"
             @toggle-monitor="handleToggleMonitor"
             @toggle-members="handleToggleMembers"
@@ -540,7 +521,7 @@ defineExpose({
                 （工具栏的面板图标已不在）。
 
                 **rail 不与整个右栏二选一** —— 若把「折叠树」做成「右栏消失」，
-                monitor/code/changes 会一并不可达（读数见 `rightRowRendered` 上方注释）。
+                monitor/code 会一并不可达（读数见 `rightRowRendered` 上方注释）。
 
                 dockview 实验路径已冻结。它没有会话级右栏模型，
                 与下面这条手写 dock 并行就会形成两套页签语义；产品入口只保留手写路径，
@@ -580,7 +561,7 @@ defineExpose({
                 <template #files>
                     <!--
                         **折叠 = 这个面板收起来**，所以 rail 收在
-                        `files` 的**面板体**里，右栏行与其余页签（monitor/code/changes/…）照常渲染。
+                        `files` 的**面板体**里，右栏行与其余页签（monitor/code/…）照常渲染。
                         折叠不回收列宽（右栏仍 = dockWidth），这是裁定接受的取舍。
                     -->
                     <div
@@ -614,15 +595,6 @@ defineExpose({
                 <template #code>
                     <WorkspaceDockPanelContent
                         id="code"
-                        :session-id="sessionId"
-                        :workspace-id="workspaceId"
-                        @close="collapseDock"
-                        @mention="emit('mention', $event)"
-                    />
-                </template>
-                <template #changes>
-                    <WorkspaceDockPanelContent
-                        id="changes"
                         :session-id="sessionId"
                         :workspace-id="workspaceId"
                         @close="collapseDock"

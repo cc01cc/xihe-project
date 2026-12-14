@@ -148,7 +148,40 @@ describe("SessionItem", () => {
         expect(titleSpan.exists()).toBe(true);
         expect(titleSpan.text()).toBe("移动态可见标题");
         // aria-label 保留（读屏双保险），但**不能是唯一的标题载体**。
-        expect(row.attributes("aria-label")).toBe("移动态可见标题");
+        // 落点从「行容器」搬到「行内唯一的可交互元素（原生 button）」：行容器已经不再是
+        // role="button"（那会把行内 ⋯ 与重命名输入框一起吞进去，触发 axe `nested-interactive`），
+        // 因此可访问名必须挂在真正的按钮上。
+        const titleButton = row.find("button");
+        expect(titleButton.exists()).toBe(true);
+        expect(titleButton.attributes("aria-label")).toBe("移动态可见标题");
+    });
+
+    /**
+     * 结构锁：行容器不得再冒充按钮（a11y 回归哨兵）。
+     *
+     * <p>`role="button"` + 行内 ⋯ 按钮 + 重命名输入框 = axe `nested-interactive`（serious，
+     * a11y-axe 基线 01-session-list 记的就是这一条）。现在「打开会话」由行内原生 button 承担，
+     * 行容器只保留 `aria-current` 这个状态。若有人把 role 加回去，本用例立即红。</p>
+     */
+    it("keeps the row container non-interactive so no control is nested in a fake button", () => {
+        const session = {
+            id: "s1",
+            title: "结构锁",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
+        const wrapper = mount(SessionItem, {
+            props: { session, isActive: true },
+        });
+
+        const row = wrapper.get('[data-testid="session-item"]');
+        expect(row.attributes("role")).toBeUndefined();
+        expect(row.attributes("tabindex")).toBeUndefined();
+        // 行内一定有且只有一个「打开会话」的原生按钮（⋯ 是另一个原生按钮，单独计数）。
+        const openButtons = row
+            .findAll("button")
+            .filter((item) => item.attributes("aria-label") === "结构锁");
+        expect(openButtons).toHaveLength(1);
     });
 });
 

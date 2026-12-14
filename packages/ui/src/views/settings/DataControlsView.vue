@@ -1,29 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
-import { useRuntimeT, useT } from "@/i18n/useT";
+import { computed, onMounted, ref } from "vue";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import ImportPreview, { type ImportData } from "../../components/settings/ImportPreview.vue";
-import { apiRaw, api } from "../../composables/api";
+import { apiRaw } from "../../composables/api";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../../components/ui/collapsible";
-import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 import { useAuthStore } from "../../stores/auth";
-import { useCheckpointStore } from "../../stores/checkpoint";
-import type { CheckpointRetention } from "../../types";
 
 const t = useT(),
     authStore = useAuthStore(),
-    checkpointStore = useCheckpointStore(),
     exporting = ref(false),
     importing = ref(false),
     importFile = ref<File | null>(null),
     showImportPreview = ref(false),
     result = ref<string | null>(null);
-const runtimeT = useRuntimeT();
 /**
  * 导入结果里的 `warnings[]`（CP 按域合并时跳过/降级项，如
  * `provider-connections: 1 credential(s) skipped - rebuild them via …`）。
@@ -78,78 +68,10 @@ const permissionsChecked = ref(false);
  */
 const dataDenied = computed(() => permissionsChecked.value && !canImport.value && !canExport.value);
 
-const workspaceId = computed(() => authStore.currentWorkspaceId),
-    retention = ref<CheckpointRetention | null>(null),
-    retentionLoading = ref(false),
-    retentionError = ref<ErrorPresentation | null>(null),
-    cleanupConfirming = ref(false),
-    cleanupBusy = ref(false),
-    cleanupResult = ref<string | null>(null);
-
-/**
- * **单一入口**取错误呈现（不再本地拼 `<code>: <detail>`）。
- *
- * <p>改前的 `errorText` 会渲染出 `AUDIT_ERROR: API error 500` 这种「英文码 + 英文兜底」，
- * 违反 DEV-011。现在三件事由 `presentError` 拆开：本页是**诊断面**（设置区），所以原始
- * detail 允许出现在 vendor `Collapsible` 里（默认折叠）；非 ApiError 仍回落到本页文案。</p>
- */
-function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(runtimeT, cause, fallback);
-}
-
-async function loadRetention() {
-    const wsId = workspaceId.value;
-    if (!wsId) {
-        retention.value = null;
-        return;
-    }
-    retentionLoading.value = true;
-    retentionError.value = null;
-    try {
-        retention.value = await api.getWorkspaceCheckpointRetention(wsId);
-    } catch (cause) {
-        retentionError.value = errorPresentation(cause, t("settings.checkpointLoadFailed"));
-        logger.warn("Failed to load checkpoint retention", cause);
-    } finally {
-        retentionLoading.value = false;
-    }
-}
-
-async function cleanupCheckpoints() {
-    const wsId = workspaceId.value;
-    if (!wsId || cleanupBusy.value) return;
-    cleanupBusy.value = true;
-    cleanupResult.value = null;
-    try {
-        const outcome = await api.cleanupWorkspaceCheckpoints(wsId);
-        checkpointStore.clearWorkspace(wsId);
-        cleanupResult.value = outcome.removed
-            ? t("settings.checkpointCleanupDone")
-            : t("settings.checkpointCleanupEmpty");
-        cleanupConfirming.value = false;
-        await loadRetention();
-    } catch (cause) {
-        // 瞬时结果行：只给可读文案，原始 detail 已在下一行 logger.warn 留痕（不在结果行里塞折叠控件）。
-        cleanupResult.value = `${t("settings.checkpointCleanupFailed")}: ${errorPresentation(cause, "").copy}`;
-        logger.warn("Failed to clean workspace checkpoints", cause);
-    } finally {
-        cleanupBusy.value = false;
-    }
-}
-
 onMounted(async () => {
     // 先拿原子投影（单飞、失败 fail-closed），再决定取不取实例数据：无权限时不发请求。
     await authStore.ensureSelfPermissions();
     permissionsChecked.value = true;
-    // 保留期清理的判据是 **workspace 成员面**（CP 只校验 `isAuthenticated()`
-    // + `requireAccessibleWorkspace` → `memberships.isMember`），与实例原子无关 ⇒ 只要有工作区
-    // 上下文就取保留期，不再被 canImport / canExport 连坐。无工作区时不发请求（走空态）。
-    if (workspaceId.value) await loadRetention();
-});
-watch(workspaceId, () => {
-    cleanupConfirming.value = false;
-    cleanupResult.value = null;
-    if (workspaceId.value) void loadRetention();
 });
 
 async function exportSettings() {
@@ -308,170 +230,6 @@ function downloadBlob(blob: Blob, filename: string) {
                     @confirm="handleConfirmImport"
                     @cancel="handleCancelImport"
                 />
-            </div>
-
-            <!-- 工作区切片保留 / 清理：判据是 **workspace 成员面**，不是实例原子。
-                 CP `RunCheckpointController` 的 retention:183-198 / cleanup:214-232 都是
-                 `@PreAuthorize("isAuthenticated()")` + `requireWorkspaceAccess` →
-                 `WorkspaceService.requireAccessibleWorkspace`:278-288 的 `memberships.isMember`；
-                 而 import 是写原子 `WRITE_INSTANCE_CONTENT`、export 是能力位 `cap:instance:admin`
-                 ⇒ 三者不是同一层。放在实例原子门之外：工作区成员即使无任何实例原子也能看到并点击。 -->
-            <div class="border-t pt-3 space-y-2" data-testid="settings-checkpoint-retention">
-                <h4 class="text-xs font-medium">{{ t("settings.checkpointRetention") }}</h4>
-                <p class="text-xs text-muted-foreground">
-                    {{ t("settings.checkpointRetentionDesc") }}
-                </p>
-
-                <p
-                    v-if="retentionLoading"
-                    data-testid="settings-checkpoint-loading"
-                    class="text-xs text-muted-foreground"
-                >
-                    {{ t("common.loading") }}
-                </p>
-                <div
-                    v-else-if="retentionError"
-                    data-testid="settings-checkpoint-error"
-                    class="space-y-1"
-                >
-                    <p
-                        data-testid="settings-checkpoint-error-copy"
-                        class="text-xs text-destructive"
-                        role="alert"
-                    >
-                        {{ retentionError.copy }}
-                    </p>
-                    <!--
-                        原始 detail 是**诊断信息**，不是主文案 —— 本页属诊断面（设置区），
-                        所以收进 vendor Collapsible 默认折叠；toast 面（聊天/变更面板）不放折叠控件，
-                        那些地方只 logger.warn 留痕。没有 detail 时不渲染空折叠区。
-                    -->
-                    <Collapsible v-if="retentionError.technicalDetail">
-                        <CollapsibleTrigger as-child>
-                            <button
-                                type="button"
-                                data-testid="settings-checkpoint-error-detail-toggle"
-                                class="rounded text-xs text-muted-foreground underline underline-offset-2"
-                            >
-                                {{ t("errors.technicalDetail") }}
-                            </button>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                            <pre
-                                data-testid="settings-checkpoint-error-detail-body"
-                                class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                                >{{ retentionError.technicalDetail }}</pre>
-                        </CollapsibleContent>
-                    </Collapsible>
-                    <button
-                        type="button"
-                        data-testid="settings-checkpoint-retry"
-                        class="px-2 py-1 rounded text-xs border bg-background hover:bg-muted transition-colors"
-                        @click="loadRetention"
-                    >
-                        {{ t("common.retry") }}
-                    </button>
-                </div>
-                <p
-                    v-else-if="!workspaceId"
-                    data-testid="settings-checkpoint-no-workspace"
-                    class="text-xs text-muted-foreground"
-                >
-                    {{ t("settings.checkpointNoWorkspace") }}
-                </p>
-                <template v-else-if="retention">
-                    <dl
-                        data-testid="settings-checkpoint-constants"
-                        class="grid grid-cols-2 gap-2 text-xs"
-                    >
-                        <div
-                            class="flex justify-between gap-2 rounded border bg-muted/20 px-2 py-1"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ t("settings.checkpointMaxRuns") }}
-                            </dt>
-                            <dd data-testid="settings-checkpoint-max-runs" class="font-medium">
-                                {{ retention.maxRuns }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex justify-between gap-2 rounded border bg-muted/20 px-2 py-1"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ t("settings.checkpointTtlDays") }}
-                            </dt>
-                            <dd data-testid="settings-checkpoint-ttl-days" class="font-medium">
-                                {{ retention.ttlDays }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex justify-between gap-2 rounded border bg-muted/20 px-2 py-1"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ t("settings.checkpointCurrentRuns") }}
-                            </dt>
-                            <dd data-testid="settings-checkpoint-current-runs" class="font-medium">
-                                {{ retention.currentRuns }}
-                            </dd>
-                        </div>
-                        <div
-                            class="flex justify-between gap-2 rounded border bg-muted/20 px-2 py-1"
-                        >
-                            <dt class="text-muted-foreground">
-                                {{ t("settings.checkpointCurrentRefs") }}
-                            </dt>
-                            <dd data-testid="settings-checkpoint-current-refs" class="font-medium">
-                                {{ retention.currentRefs }}
-                            </dd>
-                        </div>
-                    </dl>
-                </template>
-
-                <div v-if="!cleanupConfirming">
-                    <button
-                        type="button"
-                        data-testid="settings-checkpoint-cleanup"
-                        class="px-3 py-2 rounded text-xs border bg-background hover:bg-muted transition-colors disabled:opacity-50"
-                        :disabled="!workspaceId || cleanupBusy"
-                        @click="cleanupConfirming = true"
-                    >
-                        {{ t("settings.checkpointCleanup") }}
-                    </button>
-                </div>
-                <div
-                    v-else
-                    data-testid="settings-checkpoint-cleanup-confirm-box"
-                    class="space-y-2 rounded border border-amber-500/40 bg-amber-500/10 p-2"
-                >
-                    <p class="text-xs">{{ t("settings.checkpointCleanupWarning") }}</p>
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            data-testid="settings-checkpoint-cleanup-cancel"
-                            class="px-2 py-1 rounded text-xs border bg-background hover:bg-muted transition-colors"
-                            :disabled="cleanupBusy"
-                            @click="cleanupConfirming = false"
-                        >
-                            {{ t("common.cancel") }}
-                        </button>
-                        <button
-                            type="button"
-                            data-testid="settings-checkpoint-cleanup-confirm"
-                            class="px-2 py-1 rounded text-xs border border-destructive/40 bg-background text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
-                            :disabled="cleanupBusy"
-                            @click="cleanupCheckpoints"
-                        >
-                            {{ t("settings.checkpointCleanupConfirm") }}
-                        </button>
-                    </div>
-                </div>
-                <p
-                    v-if="cleanupResult"
-                    data-testid="settings-checkpoint-cleanup-result"
-                    class="text-xs text-muted-foreground"
-                >
-                    {{ cleanupResult }}
-                </p>
             </div>
 
             <p v-if="result" class="text-xs text-muted-foreground">{{ result }}</p>

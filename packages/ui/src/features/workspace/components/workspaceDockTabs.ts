@@ -7,7 +7,7 @@ export interface DockPanelDefinition {
     /** i18n key for the panel type label. */
     labelKey: string;
     /**
-     * `true` = the panel hosts **object tabs** (files / code / changes); the dock keeps one
+     * `true` = the panel hosts **object tabs** (files / code); the dock keeps one
      * container tab and the panel's own strip adds one tab per object.
      * `false` = singleton panel: at most one tab, a repeated open only focuses it.
      */
@@ -72,7 +72,6 @@ export const DOCK_PANEL_DEFINITIONS: Record<StaticDockTabId, DockPanelDefinition
      * 它就是唯一投不进去的东西，等价性只有它这一处破口。</p>
      */
     files: { labelKey: "workspace.panelFiles", multiInstance: true, objectName: null },
-    changes: { labelKey: "workspace.panelChanges", multiInstance: true, objectName: null },
     notes: { labelKey: "workspace.panelScratchpad", multiInstance: false, objectName: null },
     monitor: { labelKey: "workspace.panelMonitor", multiInstance: false, objectName: null },
     members: { labelKey: "workspace.panelMembers", multiInstance: false, objectName: null },

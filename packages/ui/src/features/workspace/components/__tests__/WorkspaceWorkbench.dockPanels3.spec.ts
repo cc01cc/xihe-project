@@ -146,7 +146,6 @@ const stubs = {
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },

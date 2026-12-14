@@ -116,17 +116,11 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
 
     // ④ 按 run / 按工作区读面：
     //    - `chat/runs/{id}/guidance` → `{ items, latestSequence }`（api.ts normalizeGuidanceSnapshot）。
-    //    - `workspaces/{id}/checkpoints` → **裸数组**（preview api-server.ts:768 注释：api 要求裸数组）。
     //    - `workspaces/{id}/imports` → **裸数组**（api.ts listWorkspaceImports 只认数组）。
     //    - `workspaces/{id}/nested-repos` → `{ items }`（api.ts listWorkspaceNestedRepos 读 view.items）。
     await page.route("**/api/v1/chat/runs/*/guidance", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await fulfilJson(route, { items: [], latestSequence: 0 });
-    });
-
-    await page.route("**/api/v1/workspaces/*/checkpoints", async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        await fulfilJson(route, []);
     });
 
     await page.route("**/api/v1/workspaces/*/imports", async (route) => {

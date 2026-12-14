@@ -14,7 +14,6 @@ import { useSessionStore } from "./session";
 import { useConfigStore } from "./config";
 import { useAgentStore } from "./agent";
 import { usePolicyStore } from "./policy";
-import { useCheckpointStore } from "./checkpoint";
 import type { ApiWorkspace } from "../composables/api";
 import type { User } from "../types";
 import router from "../router";
@@ -71,11 +70,6 @@ export function useAuthSessionTeardown(ctx: AuthSessionContext) {
         }
         try {
             usePolicyStore().reset();
-        } catch {
-            // Pinia not yet initialised — store will start fresh on next access.
-        }
-        try {
-            useCheckpointStore().clearForUserSwitch();
         } catch {
             // Pinia not yet initialised — store will start fresh on next access.
         }

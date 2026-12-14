@@ -3,7 +3,7 @@
  *
  * <p>由 `helpers/auth.ts` 拆分而来；入口与注册顺序的说明见 auth.ts 头注释。
  */
-import { CHECKPOINT_RETENTION_FIXTURE, contextSourcesResponse } from "./stub-families";
+import { contextSourcesResponse } from "./stub-families";
 import { type Page } from "@playwright/test";
 import { MOCK_WORKSPACE_ID } from "./auth-fixtures";
 import { fulfilJson } from "./route-stubs";
@@ -150,11 +150,6 @@ export async function installShellAgentStubs(page: Page): Promise<void> {
         const url = new URL(route.request().url());
         const sessionId = url.pathname.split("/")[4] ?? "";
         await fulfilJson(route, contextSourcesResponse(sessionId));
-    });
-
-    await page.route("**/api/v1/workspaces/*/checkpoints/retention", async (route) => {
-        if (route.request().method() !== "GET") return route.fallback();
-        await fulfilJson(route, CHECKPOINT_RETENTION_FIXTURE);
     });
 
     // 技能定义列表：`{ items: [] }`（api.ts:3991 读 `items`）。实例层「没有技能定义」是合法空集。

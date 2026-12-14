@@ -142,7 +142,6 @@ const i18n = createI18n({
         en: {
             workspace: {
                 panelCode: "Code",
-                panelChanges: "Changes",
                 panelMonitor: "Monitor",
                 panelAgents: "Agents",
                 panelDelegation: "Delegation",
@@ -204,7 +203,6 @@ const stubs = {
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },
@@ -653,13 +651,13 @@ describe("WorkspaceWorkbench skeleton (part 1/3)", () => {
         expect(wrapper.find('[data-testid="workspace-workbench-mobile"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
 
-        await openPanel(wrapper, "changes");
+        await openPanel(wrapper, "monitor");
 
         // Two tabs stay open; the inactive one keeps its tab but not its content.
         expect(wrapper.findAll(DOCK_TAB)).toHaveLength(2);
         expect(wrapper.find('[data-testid="dock-tab-code"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="changes-panel-stub"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="session-monitor-stub"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="dock-tab-code"]').attributes("aria-selected")).toBe(
             "false",
         );

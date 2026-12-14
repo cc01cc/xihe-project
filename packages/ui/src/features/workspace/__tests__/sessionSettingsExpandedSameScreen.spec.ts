@@ -146,8 +146,6 @@ function mountBothHosts(isMobile: boolean) {
                 SessionDerivedStatePanel: { template: "<div />" },
                 FollowUpQueuePanel: { template: "<div />" },
                 GuidancePanel: { template: "<div />" },
-                RevertPreviewDialog: { template: "<div />" },
-                RevertResultDialog: { template: "<div />" },
                 ProviderBindingGuideDialog: { template: "<div />" },
             },
         },

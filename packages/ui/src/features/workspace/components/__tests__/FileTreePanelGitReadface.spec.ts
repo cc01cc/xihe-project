@@ -3,19 +3,12 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import FileTreePanel from "../FileTreePanel.vue";
 import { i18n } from "../../../../i18n";
-import { api } from "../../../../composables/api";
 
 /**
  * 「文件」页签只留文件树。
  *
- * 反面判据：把「不必切换面板」误读成「把 git 状态塞进文件面板」，会让待提交读数出现两个
- * 宿主（权威宿主是 dock「变更」面板的「待提交」tab，同一个
- * `GET /workspaces/{id}/git-status`），文件面板因此**既不渲染该块、也不再发这条请求**。
- * `GET /workspaces/{id}/git-status`），文件面板因此**既不渲染该块、也不再发这条请求**。
- *
- * 判据分两层，缺一层就是假绿：
- *   ① DOM：`workspace-git-readface*` 全部不存在；
- *   ② 数据面：`getWorkspaceGitStatus` 零调用 —— 只把块 `v-if` 掉、请求照发，②会红。
+ * 反面判据：把「不必切换面板」误读成「把 git 状态塞进文件面板」，会让文件页签重新长出
+ * 仓库状态块。判据：DOM 侧 `workspace-git-readface*` 全部不存在。
  */
 
 const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
@@ -53,7 +46,6 @@ const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
     apiStub: {
         listWorkspaceNestedRepos: vi.fn<() => Promise<unknown[]>>(async () => []),
         addWorkspaceRoot: vi.fn<() => Promise<unknown>>(async () => ({})),
-        getWorkspaceGitStatus: vi.fn<() => Promise<unknown>>(),
     },
     toastStub: {
         success: vi.fn<(message?: string) => void>(),
@@ -73,25 +65,14 @@ vi.mock("../../../../composables/api", (importOriginal) => ({
     ApiError: class extends Error {},
 }));
 
-const mockedApi = vi.mocked(api, true);
-
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     sessionStorage.clear();
-    // 该 GET 在文件面板已无消费者；这里仍给出成功桩，好让「零调用」这条判据
-    // 不可能因为请求失败而走别的路径（红点必须落在调用次数上）。
-    mockedApi.getWorkspaceGitStatus.mockResolvedValue({
-        isRepository: true,
-        entries: [
-            { status: " M", path: "README.md" },
-            { status: "??", path: "new.txt" },
-        ],
-    });
 });
 
 describe("文件面板不再镜像仓库状态", () => {
-    it("树面板里没有仓库状态块，也不发这条 GET（藏块不算修）", async () => {
+    it("树面板里没有仓库状态块", async () => {
         const wrapper = mount(FileTreePanel, {
             global: { plugins: [i18n], stubs: { FileTree: true } },
         });
@@ -107,12 +88,9 @@ describe("文件面板不再镜像仓库状态", () => {
         ]) {
             expect(wrapper.find(`[data-testid="${testid}"]`).exists(), testid).toBe(false);
         }
-        // 数据面判据：读数的消费者只剩 dock「变更」面板一处。
-        expect(mockedApi.getWorkspaceGitStatus).not.toHaveBeenCalled();
     });
 
     it("非 Git 工作区不再在文件页签里报「不是 Git 仓库」", async () => {
-        mockedApi.getWorkspaceGitStatus.mockResolvedValue({ isRepository: false, entries: [] });
         const wrapper = mount(FileTreePanel, {
             global: { plugins: [i18n], stubs: { FileTree: true } },
         });
@@ -130,17 +108,10 @@ describe("文件面板不再镜像仓库状态", () => {
 
         expect(wrapper.find('[data-testid="workspace-tree-head"]').exists()).toBe(true);
         const text = wrapper.text();
-        // 改前这两串是面板顶部块的全部文案（zh 默认 locale：仓库状态（待提交）/ HEAD 见变更面板…）
+        // 改前这两串是面板顶部块的全部文案（zh 默认 locale：仓库状态 / HEAD）。
         expect(text).not.toContain("仓库状态");
         expect(text).not.toContain("HEAD");
     });
-
-    /**
-     * 两条诊断面判据（折叠态不渲染码、展开后码可选中；重试复用 composable 的 reload）
-     * 归待提交读数的权威宿主 dock「变更」面板，那里已有同一形状的用例
-     * （`components/__tests__/WorkspaceChangesPanel.spec.ts` 钉 `errors.technicalDetail` 折叠区与
-     * 「空壳不渲染」）。文件面板不消费这条 GET，就没有这条诊断面可钉。
-     */
 
     /**
      * （触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：树头四个按钮 `p-1` + `size-3.5`

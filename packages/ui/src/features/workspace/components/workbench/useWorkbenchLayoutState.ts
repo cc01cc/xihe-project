@@ -208,7 +208,6 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
     }
 
     const codeOpen = computed(() => dockOpen.value && activeDockTab.value === "code");
-    const changesOpen = computed(() => dockOpen.value && activeDockTab.value === "changes");
     const monitorOpen = computed(() => dockOpen.value && activeDockTab.value === "monitor");
     /** 参与者面板与 monitor 同构（按会话挂载），tab 默认不打开。 */
     const membersOpen = computed(() => dockOpen.value && activeDockTab.value === "members");
@@ -449,7 +448,6 @@ export function useWorkbenchLayoutState(options: WorkbenchLayoutOptions) {
         dockOpen,
         activeDockTab,
         codeOpen,
-        changesOpen,
         monitorOpen,
         membersOpen,
         delegationOpen,

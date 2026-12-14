@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import FileEditor from "./FileEditor.vue";
 import FileTreePanel from "./FileTreePanel.vue";
-import WorkspaceChangesPanel from "./WorkspaceChangesPanel.vue";
 import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
 import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import SessionContextPanel from "./SessionContextPanel.vue";
@@ -54,12 +53,6 @@ const t = useT();
         <FileTreePanel @collapse="emit('collapseTree')" />
     </div>
     <FileEditor v-else-if="id === 'code'" />
-    <WorkspaceChangesPanel
-        v-else-if="id === 'changes'"
-        :session-id="sessionId"
-        :workspace-id="workspaceId"
-        @close="emit('close')"
-    />
     <ScratchpadView v-else-if="id === 'notes'" compact />
     <template v-else-if="id === 'monitor'">
         <SessionMonitorPanel v-if="sessionId" :session-id="sessionId" />

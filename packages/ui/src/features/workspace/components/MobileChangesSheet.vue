@@ -4,8 +4,6 @@ import Sheet from "../../../components/ui/sheet/Sheet.vue";
 import SheetContent from "../../../components/ui/sheet/SheetContent.vue";
 import SheetHeader from "../../../components/ui/sheet/SheetHeader.vue";
 import SheetTitle from "../../../components/ui/sheet/SheetTitle.vue";
-import SheetDescription from "../../../components/ui/sheet/SheetDescription.vue";
-import WorkspaceChangesPanel from "./WorkspaceChangesPanel.vue";
 import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
 import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
@@ -13,20 +11,18 @@ import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
 /**
  * Mobile entry for the auxiliary panel:
  * a right-side sheet with the desktop dock's tabs — Monitor (Session aggregate),
- * the existing dual-diff panel, and the session participants
- * panel. The Monitor view is snapshot-mode when no chat SSE channel is active
- * (never a false "stale").
+ * the session participants panel and the scratchpad. The Monitor view is
+ * snapshot-mode when no chat SSE channel is active (never a false "stale").
  *
  * 只做"移动端也能用 members"，不重排布局：tab 与桌面 dock 同序，
  * 面板体直接复用 `SessionParticipantsPanel`（未读徽标/游标推进都来自同一份 store）。
  */
-type AuxTab = "monitor" | "changes" | "members" | "notes";
+type AuxTab = "monitor" | "members" | "notes";
 
 withDefaults(
     defineProps<{
         open: boolean;
         sessionId?: string | null;
-        workspaceId: string;
         tab?: AuxTab;
     }>(),
     {
@@ -49,7 +45,7 @@ function handleOpenChange(open: boolean) {
 
 /**
  * 本抽屉的三个入口都在工具条的 **溢出菜单**里
- * （`workspace-toolbar-more-changes` / `-monitor` / `-members`），而 `overflowNav()`
+ * （`workspace-toolbar-more-notes` / `-monitor` / `-members`），而 `overflowNav()`
  * 选中即关菜单 ⇒ **触发元素被卸载**。reka 默认「关闭时把焦点还给触发器」
  * （`dist/Dialog/DialogContentModal.js`：`triggerElement.value?.focus()`）对已卸载元素是空操作
  * ⇒ 焦点落到 `body`，键盘用户失去位置（390×844 light/dark 各复现一次）。
@@ -88,16 +84,11 @@ function handleCloseAutoFocus(event: Event) {
                     {{
                         tab === "monitor"
                             ? t("workspace.panelMonitor")
-                            : tab === "changes"
-                              ? t("workspace.panelChanges")
-                              : tab === "members"
-                                ? t("workspace.panelMembers")
-                                : t("workspace.panelScratchpad")
+                            : tab === "members"
+                              ? t("workspace.panelMembers")
+                              : t("workspace.panelScratchpad")
                     }}
                 </SheetTitle>
-                <SheetDescription v-if="tab === 'changes'">
-                    {{ t("workspace.diffDifferenceNote") }}
-                </SheetDescription>
             </SheetHeader>
             <div class="flex shrink-0 items-center gap-1 overflow-x-auto px-4 pb-2" role="tablist">
                 <button
@@ -114,21 +105,6 @@ function handleCloseAutoFocus(event: Event) {
                     @click="emit('update:tab', 'monitor')"
                 >
                     {{ t("workspace.panelMonitor") }}
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    class="shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs transition-colors max-md:min-h-[44px] max-md:min-w-[44px]"
-                    :class="
-                        tab === 'changes'
-                            ? 'bg-accent text-foreground'
-                            : 'text-muted-foreground hover:bg-accent'
-                    "
-                    :aria-selected="tab === 'changes'"
-                    data-testid="mobile-aux-tab-changes"
-                    @click="emit('update:tab', 'changes')"
-                >
-                    {{ t("workspace.panelChanges") }}
                 </button>
                 <!--
                     成员面板在移动端的最小入口（与桌面 dock 的 `members` 同源）。
@@ -178,12 +154,6 @@ function handleCloseAutoFocus(event: Event) {
                     :session-id="sessionId ?? null"
                 />
                 <ScratchpadView v-else-if="tab === 'notes'" compact />
-                <WorkspaceChangesPanel
-                    v-else
-                    :session-id="sessionId"
-                    :workspace-id="workspaceId"
-                    @close="emit('close')"
-                />
             </div>
         </SheetContent>
     </Sheet>

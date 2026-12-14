@@ -388,12 +388,9 @@ function upload() {
         </div>
 
         <!--
-            The file panel is **only the file
-            tree**. The pending-commit read face lives in the dock's 「变更」 panel
-            (`WorkspaceChangesPanel` 的「待提交」tab) — same shared git-status GET, no
-            second state source; it used to be mirrored here because "不必切面板" was
-            read as "put git status inside the file tree".
-        -->
+            The file panel is **only the file tree**. Git-backed read faces are not mirrored
+            here: "不必切面板" was once read as "put git status inside the file tree".
+                -->
         <!-- 当前文件路径（只读；无文件时整行不渲染）。 -->
         <div
             v-if="activeFilePath"

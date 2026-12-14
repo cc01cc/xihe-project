@@ -19,13 +19,7 @@ import { useUserLayoutState } from "../../../composables/useUserLayout";
  * 不存在。追加在末尾而不是插到前面：磁贴顺序是使用习惯，老用户已有的
  * `pinnedPanelViews`（非空即自定义）不会被这次默认变更改写。</p>
  */
-export const DEFAULT_PINNED_VIEWS: readonly string[] = [
-    "files",
-    "code",
-    "changes",
-    "monitor",
-    "audit",
-];
+export const DEFAULT_PINNED_VIEWS: readonly string[] = ["files", "code", "monitor", "audit"];
 
 export interface PanelPickerEntry {
     readonly id: string;

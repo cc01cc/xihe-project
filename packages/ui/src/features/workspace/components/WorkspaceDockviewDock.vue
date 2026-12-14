@@ -77,11 +77,6 @@ watch([() => props.tabs, () => props.activeTab], syncDockPanels);
                 <slot name="code" />
             </DockviewPanelHost>
         </template>
-        <template #panel-changes>
-            <DockviewPanelHost tab-id="changes">
-                <slot name="changes" />
-            </DockviewPanelHost>
-        </template>
         <template #panel-monitor>
             <DockviewPanelHost tab-id="monitor">
                 <slot name="monitor" />

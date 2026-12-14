@@ -31,7 +31,6 @@ const stubs = {
             '<div data-testid="file-tree-stub"><button data-testid="file-tree-collapse-stub" @click="$emit(\'collapse\')" /></div>',
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
     SessionParticipantsPanel: { template: '<div data-testid="participants-panel-stub" />' },
     SessionContextPanel: { template: '<div data-testid="context-panel-stub" />' },

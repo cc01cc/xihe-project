@@ -103,7 +103,6 @@ export interface PanelShortcutRegistry {
 export const PANEL_SHORTCUT_DECLARATIONS: readonly PanelShortcutDeclaration[] = [
     { view: "files", modifiers: ["Ctrl", "Alt"], code: "KeyF" },
     { view: "code", modifiers: ["Ctrl", "Alt"], code: "KeyE" },
-    { view: "changes", modifiers: ["Ctrl", "Alt"], code: "KeyH" },
     { view: "monitor", modifiers: ["Ctrl", "Alt"], code: "KeyM" },
     { view: "members", modifiers: ["Ctrl", "Alt"], code: "KeyB" },
     { view: "delegation", modifiers: ["Ctrl", "Alt"], code: "KeyW" },

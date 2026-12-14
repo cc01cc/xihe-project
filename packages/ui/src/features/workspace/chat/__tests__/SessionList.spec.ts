@@ -418,10 +418,10 @@ describe("SessionList aria-current 只认当前会话", () => {
 
         const current = wrapper.findAll('[data-testid="session-item"][aria-current="page"]');
         expect(current).toHaveLength(1);
-        expect(current[0]!.attributes("aria-label")).toBe("父会话");
+        expect(current[0]!.get('[data-testid="session-item-title"]').text()).toBe("父会话");
 
         const child = wrapper.findAll('[data-testid="session-item"]')[1]!;
-        expect(child.attributes("aria-label")).toBe("子会话");
+        expect(child.get('[data-testid="session-item-title"]').text()).toBe("子会话");
         expect(child.attributes("aria-current")).toBeUndefined();
         wrapper.unmount();
     });
@@ -482,7 +482,7 @@ describe("SessionList 独立会话排序", () => {
     function renderedTitles(wrapper: ReturnType<typeof mountList>): string[] {
         return wrapper
             .findAll('[data-testid="session-item"]')
-            .map((row) => row.attributes("aria-label")!);
+            .map((row) => row.get('[data-testid="session-item-title"]').text());
     }
 
     it("sortable 默认关 ⇒ 不产生任何新 DOM（列表零变化）", () => {

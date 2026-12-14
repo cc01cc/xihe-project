@@ -142,7 +142,6 @@ const i18n = createI18n({
             },
             workspace: {
                 panelCode: "Code",
-                panelChanges: "Changes",
                 panelMonitor: "Monitor",
                 panelFiles: globalCopy("workspace.panelFiles"),
                 panelMembers: globalCopy("workspace.panelMembers"),
@@ -354,7 +353,6 @@ const stubs = {
         emits: ["collapse"],
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
 };
 
@@ -364,7 +362,7 @@ const stubs = {
  * <p>原因与 `WorkspaceWorkbench.spec.ts:130-172` 同一根因：布局持久化是 250 ms 合并写入
  * （`createWorkspaceLayoutWriter`，`WorkspaceWorkbench.vue:179-187` 的 deep watch → `schedule`）。
  * 不卸载的实例会把 pending timer 活到下一条用例里落地，用**上一条用例**的几何（比如它开过的
- * `code`/`changes` 页签）覆盖下一条用例刚种下的固定布局 —— 期望 `dockTabs:[files,monitor]`，
+ * `code`/`monitor` 页签）覆盖下一条用例刚种下的固定布局 —— 期望 `dockTabs:[files,monitor]`，
  * 实测被追加 `code`（或 `changes`）。</p>
  *
  * <p>卸载会把 pending 值 flush 在本用例内（`WorkspaceWorkbench.vue:206` 的 `onBeforeUnmount`），

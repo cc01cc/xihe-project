@@ -21,7 +21,6 @@ import {
 const props = defineProps<{
     workspaceId: string;
     codeOpen?: boolean;
-    changesOpen?: boolean;
     monitorOpen?: boolean;
     membersOpen?: boolean;
     /**
@@ -40,7 +39,6 @@ const emit = defineEmits<{
     files: [];
     toggleFiles: [];
     toggleCode: [];
-    toggleChanges: [];
     toggleNotes: [];
     toggleMonitor: [];
     toggleMembers: [];
@@ -49,7 +47,7 @@ const emit = defineEmits<{
 }>();
 
 /**
- * 桌面六个面板开关（files/code/changes/monitor/members/delegation）
+ * 桌面六个面板开关（files/code/monitor/members/delegation）
  * 已下线，唯一入口 = 主列行行尾的开合图标 `workspace-dock-toggle` → 右栏页签行 `+` → 选面板类型。
  * 因此这条工具带只剩移动态内容（files / newChat / ⋯ 溢出菜单，均 `md:hidden`）。
  * `codeOpen` 等六个状态 prop 暂时没有消费方，等 `#workspace-nav-actions` 宿主接线
@@ -182,14 +180,6 @@ function overflowNav(navigate: () => void) {
                 class="absolute left-0 top-full z-50 mt-1 max-h-[calc(100dvh-5rem)] w-44 overflow-y-auto rounded-md border bg-popover p-1 shadow-md text-sm"
                 data-testid="workspace-toolbar-more-menu"
             >
-                <button
-                    type="button"
-                    class="w-full min-h-12 rounded px-2 py-1.5 text-left hover:bg-accent"
-                    data-testid="workspace-toolbar-more-changes"
-                    @click="overflowNav(() => emit('toggleChanges'))"
-                >
-                    {{ t("workspace.panelChanges") }}
-                </button>
                 <button
                     type="button"
                     class="w-full min-h-12 rounded px-2 py-1.5 text-left hover:bg-accent"

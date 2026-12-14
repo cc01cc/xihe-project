@@ -13,8 +13,7 @@
  * 断言口径（不做 in-page 绕过，只认用户可感知结果）：
  *   1. 每轮 `POST /api/v1/chat` 都拿到 runId（链真的被驱动了）；
  *   2. 写文件那轮弹出**审批卡片**，点 `approval-approve` 后卡片消失；
- *   3. 审批通过后，文件出现在**工作区文件树**里（点刷新再断言）；
- *   4. 会话页出现 **checkpoint** 入口（本 RUN 的切片，说明捕获发生了）。
+ *   3. 审批通过后，文件出现在**工作区文件树**里（点刷新再断言）。
  *
  * 硬约束（xh-host-e2e-pitfalls）：
  *   - 一个进程只注册一个 user/workspace ⇒ serial + retries: 0；
@@ -200,19 +199,6 @@ test.describe("@host PLAN-0648 T1.1 DSH 工作流 1 — 编码会话", () => {
         const run4 = await startRun(page, request, headers, `总结一下你刚才做的三件事。`);
         expect(run4, "turn 4 runId").toMatch(/^[0-9a-f-]{36}$/i);
         await expectAssistantMessage(page, `turn 4 (收尾) 必须有回复`);
-
-        // ── checkpoint：本 RUN 之后捕获行为可见 ────────────────────────────
-        // 组件实际 testid 是 `run-checkpoint-marker`（RunCheckpointMarker.vue），
-        // 旧选择器 `checkpoint-*` 从未命中过；同时钉住 kind，避免 degraded/none 的空壳蒙混过关。
-        const checkpointEntry = page
-            .locator(
-                '[data-testid="run-checkpoint-marker"][data-checkpoint-kind="captured"], ' +
-                    '[data-testid="run-checkpoint-marker"][data-checkpoint-kind="abnormal-captured"]',
-            )
-            .first();
-        await expect(checkpointEntry, "checkpoint 入口可见（捕获发生过）").toBeVisible({
-            timeout: LONG_TIMEOUT_MS,
-        });
     });
 });
 
@@ -318,7 +304,7 @@ async function startRun(
         );
         // run 终态轮询（产品权威状态，非绕 UI）：上一轮 run 未 terminal 时产品自身的
         // run 守卫会锁 composer（窗口 6/7 实测 turn2 锁 62s+，4 次 enable 全超时）。
-        // 终态口径复用 checkpoint-slices 的 TERMINAL_RUN_PATTERN，不自造状态词。
+        // 终态口径只认 CP 的 run status，不自造状态词。
         const waitRunTerminal = async (id: string): Promise<void> => {
             await expect
                 .poll(

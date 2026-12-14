@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import ApprovalModal from "./ApprovalModal.vue";
-import RevertPreviewDialog from "./RevertPreviewDialog.vue";
-import RevertResultDialog from "./RevertResultDialog.vue";
 import ProviderBindingGuideDialog from "./ProviderBindingGuideDialog.vue";
-import type {
-    ApprovalDecisionEnvelope,
-    ApprovalRequest,
-    CheckpointResult,
-} from "../../../../types";
+import type { ApprovalDecisionEnvelope, ApprovalRequest } from "../../../../types";
 
 /**
- * ChatPanel 的对话框宿主：审批、恢复预览、恢复结果。
+ * ChatPanel 的对话框宿主：审批与供应商绑定引导。
  * 只承载 DOM 与事件转接，状态仍归 `useChat*` composable（spec 的 findComponent 与 testid 不变）。
  */
 defineProps<{
@@ -22,12 +16,6 @@ defineProps<{
     queueTotal: number;
     draft: string;
     resolvedElsewhere: boolean;
-    revertShow: boolean;
-    revertWorkspaceId: string;
-    revertSliceRef: string;
-    revertBusy: boolean;
-    revertError: string | null;
-    revertResult: CheckpointResult | null;
     providerShow: boolean;
     providerAgentName: string | null;
     providerDetail: string | null;
@@ -39,10 +27,6 @@ defineEmits<{
     approve: [decision: ApprovalDecisionEnvelope];
     reject: [decision: ApprovalDecisionEnvelope];
     dismiss: [];
-    revertConfirm: [typeChanges: string[], nestedRepos: string[], force: boolean];
-    revertClose: [];
-    revertRetry: [sliceRef: string];
-    revertResultClose: [];
     providerRetry: [];
     providerClose: [];
     providerSettings: [];
@@ -63,25 +47,6 @@ defineEmits<{
         @approve="$emit('approve', $event)"
         @reject="$emit('reject', $event)"
         @dismiss="$emit('dismiss')"
-    />
-    <RevertPreviewDialog
-        :show="revertShow"
-        :workspace-id="revertWorkspaceId"
-        :slice-ref="revertSliceRef"
-        :busy="revertBusy"
-        :error="revertError"
-        @confirm="
-            (typeChanges, nestedRepos, force) =>
-                $emit('revertConfirm', typeChanges, nestedRepos, force)
-        "
-        @close="$emit('revertClose')"
-    />
-    <RevertResultDialog
-        :show="revertResult !== null"
-        :workspace-id="revertWorkspaceId"
-        :result="revertResult"
-        @retry="$emit('revertRetry', $event)"
-        @close="$emit('revertResultClose')"
     />
     <ProviderBindingGuideDialog
         :show="providerShow"

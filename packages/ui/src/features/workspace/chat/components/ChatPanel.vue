@@ -3,7 +3,6 @@ import { computed, inject, ref, unref } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useT } from "@/i18n/useT";
 import { useAgentStore } from "../../../../stores/agent";
-import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { participantDisplayName } from "../../components/participantInitials";
@@ -34,7 +33,6 @@ import { useChatSend, type ChatSendPayload } from "../composables/useChatSend";
 import { useChatProviderBinding } from "../composables/useChatProviderBinding";
 import { useChatTeamBoard } from "../composables/useChatTeamBoard";
 import { useChatRunRecovery } from "../composables/useChatRunRecovery";
-import { useChatRevert } from "../composables/useChatRevert";
 import { useChatCompose } from "../composables/useChatCompose";
 import { useChatErrorRecovery } from "../composables/useChatErrorRecovery";
 import { useChatPanelLifecycle } from "./useChatPanelLifecycle";
@@ -62,7 +60,6 @@ const t = useT();
 const route = inject(routeLocationKey, null);
 const chatStore = useChatStore();
 const agentStore = useAgentStore();
-const authStore = useAuthStore();
 const participantsStore = useSessionParticipantsStore();
 const sessionStore = useSessionStore();
 
@@ -192,7 +189,6 @@ sendApi = useChatSend({
 
 const teamBoardApi = useChatTeamBoard({ sessionId: () => props.sessionId });
 const recoveryApi = useChatRunRecovery({ sessionId: () => props.sessionId, guidancePanelRef });
-const revertApi = useChatRevert({ sessionId: () => props.sessionId });
 const { insertMention } = useChatCompose({
     sessionId: () => props.sessionId,
     inputComponent,
@@ -358,17 +354,6 @@ function handleMessageRetry(messageId: string): void {
 const { teamTasksStore, boardHighlightTaskId, onBoardNavigate, onBoardRetry, onFollowUpNavigate } =
     teamBoardApi;
 const { runRecovery, recoveryBannerRole, recoveryBannerClass } = recoveryApi;
-const {
-    revertPreviewSliceRef,
-    revertBusy,
-    revertError,
-    revertResult,
-    openRevertPreview,
-    closeRevertPreview,
-    confirmRevert,
-    retryRevert,
-    closeRevertResult,
-} = revertApi;
 const lastRunId = ref<string | undefined>(undefined);
 useChatPanelLifecycle({
     sessionId: () => props.sessionId,
@@ -454,7 +439,6 @@ useChatPanelLifecycle({
             @delete="handleDeleteMessage"
             @retry="handleMessageRetry"
             @branch="handleCreateBranch"
-            @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
             @recover-recipients="recoverRecipients"
             @recover-error="handleErrorRecovery"
@@ -563,12 +547,6 @@ useChatPanelLifecycle({
             :resolved-elsewhere="
                 agentStore.resolvedElsewhereRequests[pendingApproval?.requestId ?? ''] === true
             "
-            :revert-show="revertPreviewSliceRef !== null"
-            :revert-workspace-id="authStore.currentWorkspaceId ?? ''"
-            :revert-slice-ref="revertPreviewSliceRef ?? ''"
-            :revert-busy="revertBusy"
-            :revert-error="revertError"
-            :revert-result="revertResult"
             :provider-show="providerBindingGuide !== null"
             :provider-agent-name="providerBindingGuide?.agentName ?? null"
             :provider-detail="providerBindingGuide?.detail ?? null"
@@ -577,10 +555,6 @@ useChatPanelLifecycle({
             @approve="decideApproval"
             @reject="decideApproval"
             @dismiss="handleApprovalDismiss"
-            @revert-confirm="confirmRevert"
-            @revert-close="closeRevertPreview"
-            @revert-retry="retryRevert"
-            @revert-result-close="closeRevertResult"
             @provider-retry="providerBinding.retryProviderBindingGuide"
             @provider-close="providerBinding.closeProviderBindingGuide"
             @provider-settings="openProviderSettings"

@@ -143,7 +143,6 @@ const i18n = createI18n({
             },
             workspace: {
                 panelCode: "Code",
-                panelChanges: "Changes",
                 panelMonitor: "Monitor",
                 panelFiles: globalCopy("workspace.panelFiles"),
                 panelMembers: globalCopy("workspace.panelMembers"),
@@ -355,7 +354,6 @@ const stubs = {
         emits: ["collapse"],
         template: `<div data-testid="file-tree-stub"><button data-testid="workspace-toolbar-toggle-tree" @click="$emit('collapse')" /></div>`,
     },
-    WorkspaceChangesPanel: { template: '<div data-testid="changes-panel-stub" />' },
     SessionMonitorPanel: { template: '<div data-testid="session-monitor-stub" />' },
 };
 
@@ -365,8 +363,8 @@ const stubs = {
  * <p>原因与 `WorkspaceWorkbench.spec.ts:130-172` 同一根因：布局持久化是 250 ms 合并写入
  * （`createWorkspaceLayoutWriter`，`WorkspaceWorkbench.vue:179-187` 的 deep watch → `schedule`）。
  * 不卸载的实例会把 pending timer 活到下一条用例里落地，用**上一条用例**的几何（比如它开过的
- * `code`/`changes` 页签）覆盖下一条用例刚种下的固定布局 —— 期望 `dockTabs:[files,monitor]`，
- * 实测被追加 `code`（或 `changes`）。</p>
+ * `code`/`monitor` 页签）覆盖下一条用例刚种下的固定布局 —— 期望 `dockTabs:[files,monitor]`，
+ * 实测被追加 `code`（或 `monitor`）。</p>
  *
  * <p>卸载会把 pending 值 flush 在本用例内（`WorkspaceWorkbench.vue:206` 的 `onBeforeUnmount`），
  * 下一条用例的 `beforeEach` 里的 `localStorage.clear()` 就能清掉它。</p>
@@ -671,8 +669,8 @@ describe("WorkspaceView workbench layout (part 1/2)", () => {
 
     it("opens dock tabs through the toolbar and keeps a single active tab", async () => {
         useSessionStore().currentSessionId = SESSION_A;
-        // <1800 首启自带 files+monitor 两个页签 ⇒ 再开 code+changes 就是 4 个，
-        // 第 4 个会落进 overflow 菜单（`maxVisibleTabs: 3`），本用例就取不到 `dock-tab-changes` 了。
+        // <1800 首启自带 files+monitor 两个页签 ⇒ 再开 code 就会超出 `maxVisibleTabs: 3`，
+        // 取不到 `dock-tab-code` 了。
         // 这条用例测的是**页签切换**，不是首启默认集合 ⇒ 显式种一个空右栏，让它只受自己控制。
         patchTabSessionView(
             { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_A },
@@ -690,29 +688,29 @@ describe("WorkspaceView workbench layout (part 1/2)", () => {
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
         // Only the active tab's content is mounted, so opening another one swaps it.
-        await openPanel(wrapper, "changes");
+        await openPanel(wrapper, "monitor");
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="changes-panel-stub"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="session-monitor-stub"]').exists()).toBe(true);
         // The code tab is still open, just inactive.
         expect(wrapper.find('[data-testid="dock-tab-code"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="dock-tab-changes"]').attributes("aria-selected")).toBe(
+        expect(wrapper.find('[data-testid="dock-tab-monitor"]').attributes("aria-selected")).toBe(
             "true",
         );
 
-        await openPanel(wrapper, "changes");
+        await openPanel(wrapper, "monitor");
         // 再点已激活页签 = 聚焦它，**不收起整列** —— 收起只走行尾开合图标
         // `workspace-dock-toggle`（或面板关闭键）。这是语义变更，不是回归。
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="dock-tab-changes"]').attributes("aria-selected")).toBe(
+        expect(wrapper.find('[data-testid="dock-tab-monitor"]').attributes("aria-selected")).toBe(
             "true",
         );
 
         await wrapper.find('[data-testid="workspace-dock-toggle"]').trigger("click");
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
 
-        await openPanel(wrapper, "monitor");
+        await openPanel(wrapper, "code");
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="session-monitor-stub"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
     });
 
     it("opens the dock context panel when the chat asks for it", async () => {

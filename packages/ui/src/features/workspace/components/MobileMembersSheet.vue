@@ -13,10 +13,10 @@ import { useSessionParticipantsStore } from "../stores/sessionParticipants";
 /**
  * 移动端**独立**成员面板（IM 调研 §3 推荐基线 A）。
  *
- * 为什么独立成层：roster 是发送 / @ / 代发 的核心对象，与 monitor/changes 不是同一层需求；
+ * 为什么独立成层：roster 是发送 / @ / 代发 的核心对象，与 monitor/notes 不是同一层需求；
  * 主流 IM（Telegram / Slack / Discord / WhatsApp）都是「点会话标题 → 会话详情」的独立层。所以：
  * Discord / WhatsApp）都是「点会话标题 → 会话详情」的独立层。所以：
- * - 成员有**自己的** sheet（高 sheet，覆盖聊天），`MobileChangesSheet` 继续只服务 monitor/changes；
+ * - 成员有**自己的** sheet（高 sheet，覆盖聊天），`MobileChangesSheet` 继续只服务 monitor/notes；
  * - 正文**复用** `SessionParticipantsPanel`（`density="summary"`），不新建第二套列表实现；
  * - 溢出菜单入口保留（兜底，不删）。
  *

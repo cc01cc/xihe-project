@@ -154,10 +154,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
         ]"
         :data-active="isActive ? 'true' : undefined"
         :style="indent ? { paddingLeft: '2rem' } : grouped ? { paddingLeft: '1rem' } : undefined"
-        role="button"
-        tabindex="0"
         :aria-current="isActive ? 'page' : undefined"
-        :aria-label="displayTitle"
         @click="handleClick"
         @keydown="handleKeydown"
         @contextmenu="canOpenActions && handleContextMenu($event)"
@@ -178,9 +175,22 @@ function handleRenameKeydown(e: KeyboardEvent) {
                 @click.stop
             />
         </div>
-        <div v-else class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5 min-w-0">
-                <span class="truncate text-sm">{{ displayTitle }}</span>
+        <!--
+            标题区是**唯一的可交互元素**（原生 button）：role=button 的行容器会把行内 ⋯ 与
+            重命名输入框一起吞进去，触发 axe `nested-interactive`（见 a11y-axe 基线 01-session-list）。
+            空白处点击仍由外层 @click 兜住；键盘/空格由原生 button 语义承担。
+        -->
+        <button
+            v-else
+            type="button"
+            class="flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-md text-start"
+            :aria-label="displayTitle"
+            @click.stop="handleClick"
+        >
+            <span class="flex items-center gap-1.5 min-w-0">
+                <span data-testid="session-item-title" class="truncate text-sm">{{
+                    displayTitle
+                }}</span>
                 <span
                     v-if="delegated"
                     data-testid="session-delegated-badge"
@@ -188,11 +198,11 @@ function handleRenameKeydown(e: KeyboardEvent) {
                 >
                     {{ t("chat.delegation.badge") }}
                 </span>
-            </div>
-            <p
+            </span>
+            <span
                 v-if="delegated && delegationUsage"
                 data-testid="session-delegation-chip"
-                class="mt-0.5 truncate text-xs leading-snug text-muted-foreground"
+                class="mt-0.5 block truncate text-xs leading-snug text-muted-foreground"
             >
                 {{ t("chat.delegation.delegatedTo") }}
                 {{ delegationUsage.principalName ?? "—" }} ｜ {{ t("chat.delegation.budgetUsage") }}
@@ -200,8 +210,8 @@ function handleRenameKeydown(e: KeyboardEvent) {
                 {{ t("chat.delegation.budgetDepth") }} {{ delegationUsage.currentDepth }}/{{
                     delegationUsage.maxDepth
                 }}
-            </p>
-        </div>
+            </span>
+        </button>
         <!--
             次级动作入口（⋯）静息隐藏，hover 或 focus 时显示；触摸设备没有 hover，
             由媒体查询保留常显。键盘仍可 Tab 到原生 button，聚焦即显；右键菜单继续作为等价入口。
