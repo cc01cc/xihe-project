@@ -204,7 +204,7 @@ impl MxcSdkError {
         }
     }
 
-    #[cfg_attr(all(windows, feature = "mxc-sdk-isolation-session"), allow(dead_code))]
+    #[cfg_attr(windows, allow(dead_code))]
     pub(crate) fn unavailable(message: impl Into<String>) -> Self {
         Self {
             code: SDK_UNAVAILABLE_CODE,

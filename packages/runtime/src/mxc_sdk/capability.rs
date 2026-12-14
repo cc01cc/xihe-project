@@ -22,9 +22,9 @@ pub struct SdkCapability {
 pub fn capability() -> SdkCapability {
     SdkCapability {
         sdk: true,
-        #[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+        #[cfg(windows)]
         isolation_session: true,
-        #[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+        #[cfg(not(windows))]
         isolation_session: false,
         process_container_pty: false,
     }

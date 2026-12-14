@@ -6,7 +6,7 @@ use super::*;
 /// [`deprovision_isolation_session`]. The provision response also carries the
 /// OS-assigned agent user, its SID, and `ephemeralWorkspacePath`. XH records
 /// those as facts; the agent user is never mapped to an XH member.
-#[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+#[cfg(windows)]
 pub fn provision_isolation_session() -> Result<IsolationSessionProvision, MxcSdkError> {
     use mxc_sdk::v1::{ProvisionMetadata, ProvisionRequest};
 
@@ -30,14 +30,14 @@ pub fn provision_isolation_session() -> Result<IsolationSessionProvision, MxcSdk
     })
 }
 
-#[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+#[cfg(not(windows))]
 pub fn provision_isolation_session() -> Result<IsolationSessionProvision, MxcSdkError> {
     Err(MxcSdkError::unavailable(
-        "isolation_session requires the mxc-sdk-isolation-session Cargo feature",
+        "isolation_session backend is Windows-only; this build targets another platform",
     ))
 }
 
-#[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+#[cfg(windows)]
 pub fn start_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
         .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
@@ -46,14 +46,14 @@ pub fn start_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
         .map_err(map_sdk_error)
 }
 
-#[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+#[cfg(not(windows))]
 pub fn start_isolation_session(_sandbox_id: &str) -> Result<(), MxcSdkError> {
     Err(MxcSdkError::unavailable(
-        "isolation_session requires the mxc-sdk-isolation-session Cargo feature",
+        "isolation_session backend is Windows-only; this build targets another platform",
     ))
 }
 
-#[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+#[cfg(windows)]
 pub fn stop_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
         .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
@@ -62,14 +62,14 @@ pub fn stop_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
         .map_err(map_sdk_error)
 }
 
-#[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+#[cfg(not(windows))]
 pub fn stop_isolation_session(_sandbox_id: &str) -> Result<(), MxcSdkError> {
     Err(MxcSdkError::unavailable(
-        "isolation_session requires the mxc-sdk-isolation-session Cargo feature",
+        "isolation_session backend is Windows-only; this build targets another platform",
     ))
 }
 
-#[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+#[cfg(windows)]
 pub fn deprovision_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError> {
     let id = mxc_sdk::v1::ContainerId::parse(sandbox_id)
         .map_err(|error| MxcSdkError::invalid(format!("invalid sandbox id: {error}")))?;
@@ -78,10 +78,10 @@ pub fn deprovision_isolation_session(sandbox_id: &str) -> Result<(), MxcSdkError
         .map_err(map_sdk_error)
 }
 
-#[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+#[cfg(not(windows))]
 pub fn deprovision_isolation_session(_sandbox_id: &str) -> Result<(), MxcSdkError> {
     Err(MxcSdkError::unavailable(
-        "isolation_session requires the mxc-sdk-isolation-session Cargo feature",
+        "isolation_session backend is Windows-only; this build targets another platform",
     ))
 }
 

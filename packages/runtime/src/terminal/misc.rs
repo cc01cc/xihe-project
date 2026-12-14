@@ -10,8 +10,9 @@ pub(crate) fn ensure_write_within_limit(len: usize) -> Result<(), TerminalError>
 }
 
 /// Capability projection: the PTY face is real only on `windows-mxc`
-/// with the opt-in `mxc-sdk-isolation-session` feature. Identity mapping is
-/// explicitly `none`; IsolationSession rejects every filesystem policy.
+/// (MXC `IsolationSession` is a Windows-only backend; there is no build
+/// feature to opt into — the SDK dependency is Windows-targeted). Identity
+/// mapping is explicitly `none`; IsolationSession rejects every filesystem policy.
 pub fn capability(execution_mode: &str) -> serde_json::Value {
     if execution_mode != "windows-mxc" {
         return serde_json::json!({
@@ -35,7 +36,7 @@ pub fn capability(execution_mode: &str) -> serde_json::Value {
             serde_json::Value::Null
         } else {
             serde_json::Value::String(
-                "isolation_session requires the mxc-sdk-isolation-session Cargo feature"
+                "isolation_session backend is Windows-only; this build targets another platform"
                     .to_string(),
             )
         },

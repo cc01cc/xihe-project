@@ -212,7 +212,8 @@ Sandbox 容器隔离基线（Docker backend 当前事实）：
 - `windows-mxc` 与 `windows-host` backend 已实现并有真实运行证据：一次性执行、Job 引擎、adapter 接线与 one-shot 收敛齐备。
 - 10 条 conformance 在两个适配器上 10/10 通过。
 - MXC Rust SDK、官方 PTY `spawn_with_pty` 与 `IsolationSession` 已接线；上限、工具面归属与 exe 兜底的取舍已冻结。
-- 生产构建必须显式启用 `mxc-sdk-isolation-session`；缺失时显式 `UNSUPPORTED`，不静默回退 `wxc-exec.exe`。
+- Windows 构建恒带 `isolation_session`（在 `mxc-sdk` 依赖声明处启用，不再有额外 feature 开关）；
+  非 Windows 平台或 SDK 不可用时显式 `UNSUPPORTED`/`MXC_SDK_UNAVAILABLE`，不静默回退 `wxc-exec.exe`。
 
 ## 8. 验证映射
 

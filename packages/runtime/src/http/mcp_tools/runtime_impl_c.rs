@@ -99,7 +99,7 @@ impl XiheRuntime {
     }
 
     #[tool(
-        description = "Start an interactive terminal (real MXC PTY on IsolationSession; never a one-shot command). The process runs under an independent Windows agent user that is NOT mapped to any XH member and has no filesystem policy. Returns a terminalId for terminal_write / terminal_read / terminal_resize / terminal_close. Requires the windows-mxc execution mode and the mxc-sdk-isolation-session build feature."
+        description = "Start an interactive terminal (real MXC PTY on IsolationSession; never a one-shot command). The process runs under an independent Windows agent user that is NOT mapped to any XH member and has no filesystem policy. Returns a terminalId for terminal_write / terminal_read / terminal_resize / terminal_close. Requires the windows-mxc execution mode on Windows (isolation_session is compiled into every Windows build)."
     )]
     pub(crate) async fn terminal_start(
         &self,

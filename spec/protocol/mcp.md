@@ -279,7 +279,7 @@ P-a 要求主体为该 workspace 成员。P-b 同时返回 SSE `tool_exec_denied
 - 每 workspace 默认同时 8 个 IsolationSession sandbox；达上限显式 `TERMINAL_CAPACITY_EXCEEDED`，不静默排队或串行。
 - 六个工具面都消耗既有 `exec` 原子；不新增原子。
 - PTY 只落在 IsolationSession；`ProcessContainer` 返回 `UNSUPPORTED`。
-- `mxc-sdk-isolation-session` feature 缺失时返回 `UNSUPPORTED`/`MXC_SDK_UNAVAILABLE`，不静默回退 `wxc-exec.exe`。
+- 非 Windows 平台或 SDK 不可用时返回 `UNSUPPORTED`/`MXC_SDK_UNAVAILABLE`，不静默回退 `wxc-exec.exe`。
 - `terminal_read` 带 `waitMs`（默认 500 ms），返回 `eof`/`droppedBytes`/`pendingBytes`；不得让一次工具调用无限阻塞。
 
 ## 决策

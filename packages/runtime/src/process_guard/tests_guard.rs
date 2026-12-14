@@ -254,7 +254,7 @@ async fn cleanup_failure_keeps_the_timeout_error() {
 
 #[cfg(windows)]
 #[tokio::test]
-#[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
+#[ignore = "needs host MXC SDK + interactive session; run `cargo test -- --ignored`"]
 async fn mxc_execution_captures_process_output() {
     let directory = tempfile::tempdir().expect("temporary workspace directory");
     let result = super::execute(super::ProcessRequest {
@@ -282,7 +282,7 @@ async fn mxc_execution_captures_process_output() {
 
 #[cfg(windows)]
 #[tokio::test]
-#[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
+#[ignore = "needs host MXC SDK (Windows-only); run `cargo test --test mxc_sdk_probe -- --ignored --test-threads=1`"]
 async fn mxc_execution_passes_cwd_and_environment() {
     let directory = tempfile::tempdir().expect("temporary workspace directory");
     let mut env = BTreeMap::new();
@@ -325,7 +325,7 @@ async fn mxc_execution_passes_cwd_and_environment() {
 
 #[cfg(windows)]
 #[tokio::test]
-#[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
+#[ignore = "needs host MXC SDK (Windows-only); run `cargo test --test mxc_sdk_probe -- --ignored --test-threads=1`"]
 async fn mxc_timeout_terminates_the_wrapper_process_tree() {
     let directory = tempfile::tempdir().expect("temporary workspace directory");
     let marker = directory.path().join("delayed-marker.txt");
@@ -376,7 +376,7 @@ async fn mxc_timeout_terminates_the_wrapper_process_tree() {
 
 #[cfg(windows)]
 #[tokio::test]
-#[ignore = "needs host MXC SDK; run `cargo test --features mxc-sdk-isolation-session -- --ignored`"]
+#[ignore = "needs host MXC SDK (Windows-only); run `cargo test --test mxc_sdk_probe -- --ignored --test-threads=1`"]
 async fn mxc_execution_rejects_cwd_outside_granted_root() {
     let allowed = tempfile::tempdir().expect("allowed directory");
     let outside = tempfile::tempdir().expect("outside directory");

@@ -6,14 +6,14 @@ pub fn resolve_containment(plan: &MxcSdkPlan) -> Result<ContainmentSelection, Mx
     match plan.containment {
         MxcContainment::ProcessContainer => Ok(ContainmentSelection::ProcessContainer),
         MxcContainment::IsolationSession => {
-            #[cfg(all(windows, feature = "mxc-sdk-isolation-session"))]
+            #[cfg(windows)]
             {
                 Ok(ContainmentSelection::IsolationSession)
             }
-            #[cfg(not(all(windows, feature = "mxc-sdk-isolation-session")))]
+            #[cfg(not(windows))]
             {
                 Err(MxcSdkError::unavailable(
-                    "isolation_session requires the mxc-sdk-isolation-session Cargo feature",
+                    "isolation_session backend is Windows-only; this build targets another platform",
                 ))
             }
         }

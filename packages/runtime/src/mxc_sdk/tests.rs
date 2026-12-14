@@ -6,15 +6,15 @@ use super::*;
 fn sdk_is_a_compile_time_dependency() {
     let capability = capability();
     assert!(capability.sdk, "mxc-sdk must be a direct dependency");
-    #[cfg(feature = "mxc-sdk-isolation-session")]
+    #[cfg(windows)]
     assert!(
         capability.isolation_session,
-        "the opt-in feature must expose IsolationSession"
+        "every Windows build must expose IsolationSession"
     );
-    #[cfg(not(feature = "mxc-sdk-isolation-session"))]
+    #[cfg(not(windows))]
     assert!(
         !capability.isolation_session,
-        "absent feature must not claim IsolationSession"
+        "non-Windows platforms must not claim IsolationSession"
     );
     assert!(
         !capability.process_container_pty,
@@ -23,8 +23,8 @@ fn sdk_is_a_compile_time_dependency() {
 }
 
 #[test]
-fn isolation_session_without_the_feature_is_explicit_unsupported() {
-    #[cfg(not(feature = "mxc-sdk-isolation-session"))]
+fn isolation_session_is_explicit_unsupported_off_windows() {
+    #[cfg(not(windows))]
     {
         let error = resolve_containment(&MxcSdkPlan {
             containment: MxcContainment::IsolationSession,

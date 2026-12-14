@@ -152,7 +152,9 @@ Status: the stdio MCP host-child carrier is live (`windows-host` / `windows-mxc`
 The Docker `exec attach` lane is retired and is not a current product path.
 Driven interactive PTY is a separate capability and is wired through the `terminal_*` face
 (``): MXC `spawn_in_container_with_pty` on an IsolationSession sandbox.
-The `mxc-sdk-isolation-session` Cargo feature is required; without it the face fails closed.
+IsolationSession is a Windows-only backend and is compiled into every Windows build
+(the SDK dependency enables it); on other platforms the face fails closed with
+`UNSUPPORTED`/`MXC_SDK_UNAVAILABLE` and never falls back to `wxc-exec.exe`.
 A one-shot execution must never pretend to be a long-lived terminal.
 
 ## 7. Docker Backend Status Map

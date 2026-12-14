@@ -1,7 +1,8 @@
 //! Opt-in real MXC SDK probe.
 //!
-//! Run with `--locked`, the `mxc-sdk-isolation-session` feature, the `mxc_sdk_probe`
-//! test target, and `--ignored --nocapture --test-threads=1`.
+//! Run with `--locked`, the `mxc_sdk_probe` test target, and
+//! `--ignored --nocapture --test-threads=1` (the `isolation_session` backend is
+//! compiled into every Windows build; no extra Cargo feature is needed).
 //!
 //! The test is ignored by default because creating a Windows IsolationSession
 //! requires an interactive login session and host support. It never silently
