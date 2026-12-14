@@ -23,18 +23,6 @@ export interface TypedTranslate {
     (key: I18nKey, plural: number): string;
 }
 
-/** 旧式翻译签名：仍按 `(key: string) => string` 声明的消费者用。 */
-export type LegacyTranslate = (key: string, ...args: unknown[]) => string;
-
-/**
- * 把类型化 `t` 交给尚未收窄的消费者（键生产者自己拼键，收窄前先过这道显式桥）。
- * 这是类型层**唯一**的放宽入口：比 `as any` 可检索、可计数，也不假装键已经被检查。
- * 每个调用点都自带收口 TODO；消费者逐个类型化后，此桥应随迁移一起消失。
- */
-export function widenTranslate(t: TypedTranslate): LegacyTranslate {
-    return t as unknown as LegacyTranslate;
-}
-
 /** 运行期拼键的受控入口（见 `useRuntimeT`）。 */
 export type RuntimeTranslate = (key: string, params?: TranslateParams) => string;
 
@@ -45,7 +33,8 @@ export type RuntimeTranslate = (key: string, params?: TranslateParams) => string
  * 一个可检索的形态。键来自服务端码、层 id、状态值这类运行期字符串时，要么先收窄成联合
  * （首选），要么走这里 —— 让「查不到就显示原文」成为显式行为，而不是让 `t()` 静默渲染裸键。</p>
  *
- * <p>它与 `widenTranslate` 同性质：可 `grep`、可计数、**不需要任何手工维护的键清单**
+ * <p>它是本文件**唯一**的放宽入口（2026-12 起：曾与 `widenTranslate(t)` 并存，后者已整体退场）：
+ * 可 `grep`、可计数、**不需要任何手工维护的键清单**
  * （判据来自 `messages/` 派生，不是第二份真值）。</p>
  */
 export function useRuntimeT(): RuntimeTranslate {

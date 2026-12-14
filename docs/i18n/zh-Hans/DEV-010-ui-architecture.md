@@ -203,10 +203,12 @@ actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO
     （现例：`settings.instanceResources.mcp.nodeRuntime.*`、`settings.ctx.*`）。
   - **运行时值取键走成员判定**（`lib/hasOwn` + 类型谓词），查不到就保留原文兜底；不要用
     `as I18nKey` 之类下标强转，也不要把查不到的键静默换成空串。
-- **两个受控放宽入口，除此之外没有第三个**（都可 `grep`、可计数，且都不假装键已被检查）：
-  - `widenTranslate(t)`：把收窄的 `t` 交给仍声明 `(key: string) => string` 的旧消费者。**待退场的桥** ——
-    helper 改成收 `TypedTranslate` 后必须移除，禁新增用途。
-  - `useRuntimeT()`：键来自服务端码、层 id、状态值这类**运行期字符串**时用它。它按 vue-i18n 自带的 `te()` 判定，
+- **唯一的受控放宽入口是 `useRuntimeT()`**（可 `grep`、可计数，且不假装键已被检查）：
+  - 键来自服务端码、层 id、状态值这类**运行期字符串**时用它；纯函数 helper 把 `t` 声明成 `RuntimeTranslate`
+    并由组件宿主传入 `useRuntimeT()` 的结果；静态字面量键的 helper 直接声明 `TypedTranslate`。
+  - 旧的 `widenTranslate(t)` 桥（把收窄的 `t` 交给 `(key: string) => string` 消费者）已于 2026-12 整体删除：
+    全仓 207 处调用点（103 文件）按上面两条口径收口，删除后无替代桥、无 `as any`。
+  - `useRuntimeT()` 按 vue-i18n 自带的 `te()` 判定，
     查不到就**原样返回传入的键**，让「显示原文」成为显式行为，而不是让 `t()` 静默渲染裸键；
     不需要任何手工维护的键清单（判据来自 `messages/` 派生）。
   ⇒ 禁 `as any`、禁 `$t`、禁把 `t` 整个放宽成 `(key: string)`；单测里的假翻译器同样受此约束。
