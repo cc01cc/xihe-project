@@ -602,6 +602,12 @@ defineExpose({
 
                 <!-- 正文区不再单独包边框；它与 TO/CC 共用外层 composer-surface 的唯一焦点环。 -->
                 <div class="px-3 pt-0.5 pb-1.5">
+                    <!--
+                        不在 textarea 上声明 `aria-expanded`：它不在 textbox 的受支持状态里
+                        （axe `aria-allowed-attr` / WCAG 4.1.2 红）。候选面打开由
+                        aria-autocomplete + aria-activedescendant 指向 listbox 选项表达，
+                        aria-controls 只在候选面存在时给出。
+                    -->
                     <textarea
                         ref="textareaRef"
                         v-model="input"
@@ -616,7 +622,6 @@ defineExpose({
                         "
                         rows="1"
                         :style="{ fieldSizing: 'content' }"
-                        :aria-expanded="menuOpen"
                         :aria-controls="menuOpen ? TRIGGER_MENU_ID : undefined"
                         :aria-activedescendant="menuOpen && activeItemId ? activeItemId : undefined"
                         :aria-autocomplete="menuOpen ? 'list' : undefined"

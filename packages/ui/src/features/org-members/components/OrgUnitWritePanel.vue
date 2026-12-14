@@ -540,11 +540,14 @@ defineExpose({ open, openForMember });
                         </p>
                     </div>
 
-                    <!-- 搬移：新父单元 -->
                     <div v-if="mode === 'move'" class="space-y-2">
                         <Label for="org-write-parent">{{ t("orgMembers.writeParentLabel") }}</Label>
                         <Select v-model="parentChoice" data-form-field="select.required">
-                            <SelectTrigger id="org-write-parent" data-testid="org-write-parent">
+                            <SelectTrigger
+                                class="min-w-0"
+                                id="org-write-parent"
+                                data-testid="org-write-parent"
+                            >
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -568,7 +571,6 @@ defineExpose({ open, openForMember });
                         </p>
                     </div>
 
-                    <!-- 加成员：类型 + 主体 -->
                     <template v-if="mode === 'add-member' && !movePending">
                         <template v-if="!addConfirmPending">
                             <div class="space-y-2">
@@ -581,6 +583,7 @@ defineExpose({ open, openForMember });
                                     @update:model-value="onMemberKindChange"
                                 >
                                     <SelectTrigger
+                                        class="min-w-0"
                                         id="org-write-member-kind"
                                         data-testid="org-write-member-kind"
                                     >
@@ -739,7 +742,6 @@ defineExpose({ open, openForMember });
                         </p>
                     </div>
 
-                    <!-- 移除成员：先选成员，再确认 -->
                     <template v-if="mode === 'remove-member'">
                         <div v-if="!removalPending" class="max-h-56 space-y-1 overflow-y-auto">
                             <p v-if="removeLoading" class="text-xs text-muted-foreground">
@@ -842,6 +844,7 @@ defineExpose({ open, openForMember });
                                     }}</Label>
                                     <Select v-model="roleAddId" data-form-field="select.required">
                                         <SelectTrigger
+                                            class="min-w-0"
                                             id="org-write-role-add"
                                             data-testid="org-write-role-add"
                                         >

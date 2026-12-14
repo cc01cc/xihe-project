@@ -334,7 +334,7 @@ defineExpose({ load });
                 >
                     <SelectTrigger
                         data-testid="preset-bindings-scope"
-                        class="rounded border bg-background px-2 py-1 text-sm text-foreground"
+                        class="min-w-0 rounded border bg-background px-2 py-1 text-sm text-foreground"
                     >
                         <SelectValue />
                     </SelectTrigger>
@@ -393,7 +393,7 @@ defineExpose({ load });
                 >
                     <SelectTrigger
                         data-testid="preset-bindings-subject-type"
-                        class="rounded border bg-background px-2 py-1 text-sm text-foreground"
+                        class="min-w-0 rounded border bg-background px-2 py-1 text-sm text-foreground"
                     >
                         <SelectValue />
                     </SelectTrigger>

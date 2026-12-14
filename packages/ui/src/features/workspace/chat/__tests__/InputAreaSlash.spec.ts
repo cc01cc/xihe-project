@@ -223,7 +223,10 @@ describe("InputArea slash commands", () => {
         expect(options[0]!.attributes("aria-selected")).toBe("true");
         expect(options[1]!.attributes("aria-selected")).toBe("false");
 
-        expect(textarea.attributes("aria-expanded")).toBe("true");
+        // textarea 不声明 aria-expanded（textbox 不支持该状态，axe aria-allowed-attr 红）；
+        // 候选面打开由 aria-autocomplete + aria-activedescendant 指向选项表达。
+        expect(textarea.attributes("aria-expanded")).toBeUndefined();
+        expect(textarea.attributes("aria-autocomplete")).toBe("list");
         expect(textarea.attributes("aria-controls")).toBe("chat-input-trigger-menu");
         expect(textarea.attributes("aria-activedescendant")).toBe(options[0]!.attributes("id"));
     });

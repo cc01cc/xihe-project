@@ -694,7 +694,7 @@ defineExpose({
                             </button>
                         </DropdownMenuTrigger>
                         <!-- 对齐左栏面板：p-1.5、32px 行、rounded-lg、gap-2、图标 muted。 -->
-                        <DropdownMenuContent align="end" class="w-56 p-1.5">
+                        <DropdownMenuContent class="w-56 p-1.5">
                             <DropdownMenuItem
                                 :data-testid="`sidebar-workspace-more-settings-${workspace.id}`"
                                 class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"

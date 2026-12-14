@@ -177,7 +177,8 @@ function handleRenameKeydown(e: KeyboardEvent) {
         </div>
         <!--
             标题区是**唯一的可交互元素**（原生 button）：role=button 的行容器会把行内 ⋯ 与
-            重命名输入框一起吞进去，触发 axe `nested-interactive`（见 a11y-axe 基线 01-session-list）。
+            重命名输入框一起吞进去，触发 axe `nested-interactive`
+            （a11y-axe 基线 01-session-list 已按此写法清零，task-4）。
             空白处点击仍由外层 @click 兜住；键盘/空格由原生 button 语义承担。
         -->
         <button
@@ -230,7 +231,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
                     <MoreHorizontal class="size-4" aria-hidden="true" />
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" class="w-48" @click.stop>
+            <DropdownMenuContent class="w-48" @click.stop>
                 <DropdownMenuItem
                     v-if="canMutate"
                     data-testid="session-item-more-rename"

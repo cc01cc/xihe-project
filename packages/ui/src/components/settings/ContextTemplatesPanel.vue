@@ -529,7 +529,7 @@ async function save(publish: boolean) {
                     >
                         <SelectTrigger
                             :aria-label="t('resources.modelTemplates.revisions')"
-                            class="rounded border bg-background px-2 py-1"
+                            class="min-w-0 rounded border bg-background px-2 py-1"
                         >
                             <SelectValue>
                                 v{{ selected?.version }} ·

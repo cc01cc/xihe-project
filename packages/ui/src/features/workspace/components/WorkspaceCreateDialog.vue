@@ -649,130 +649,146 @@ watch(
                     data-testid="workspace-execution-section"
                     class="grid gap-3"
                 >
-                    <p class="text-sm font-medium">{{ t("workspace.executionBackend") }}</p>
+                    <p id="workspace-execution-backend-label" class="text-sm font-medium">
+                        {{ t("workspace.executionBackend") }}
+                    </p>
                     <p v-if="preflightLoading" class="text-xs text-muted-foreground">
                         {{ t("workspace.preflightChecking") }}
                     </p>
 
-                    <button
-                        type="button"
-                        data-testid="workspace-execution-mode-mxc"
-                        class="rounded-md border p-3 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-                        :class="executionMode === 'windows-mxc' ? 'border-primary' : ''"
-                        :disabled="mxcCardDisabled"
-                        :aria-pressed="executionMode === 'windows-mxc'"
-                        @click="chooseExecutionMode('windows-mxc')"
-                    >
-                        <span class="flex items-center gap-2 text-sm font-semibold">
-                            {{ t("workspace.executionModeMxc") }}
-                            <span
-                                v-if="mxcPreflight?.maturity === 'experimental'"
-                                class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs font-normal text-amber-600"
-                            >
-                                {{ t("workspace.maturityExperimental") }}
-                            </span>
-                        </span>
-                        <span
-                            class="mt-1 block text-xs text-muted-foreground"
-                            data-testid="workspace-execution-mxc-status"
-                            >{{ cardStatus(mxcPreflight) }}</span
-                        >
-                        <span
-                            v-if="mxcInstall?.state === 'managed' && mxcInstall.managedVersion"
-                            class="mt-1 block text-xs text-muted-foreground"
-                            data-testid="workspace-mxc-managed-version"
-                            >{{
-                                t("workspace.mxcInstalledVersion", {
-                                    version: mxcInstall.managedVersion,
-                                })
-                            }}</span
-                        >
-                    </button>
-
+                    <!--
+                        两张后端卡是互斥单选，不是开关：用 role=radiogroup + role=radio 表达
+                        （select-hygiene SH5 禁止同文件里 ≥2 个 aria-pressed 表达互斥单选）。
+                        方向键漫游不在本卡范围内，Tab 仍逐个可达。
+                    -->
                     <div
-                        v-if="showMxcGuidance"
-                        data-testid="workspace-mxc-guidance"
-                        class="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-950/30"
+                        role="radiogroup"
+                        aria-labelledby="workspace-execution-backend-label"
+                        data-testid="workspace-execution-mode-group"
+                        class="grid gap-3"
                     >
-                        <p class="text-xs text-muted-foreground">
-                            {{ t("workspace.mxcUnavailableGuidance") }}
-                        </p>
-                        <!-- Managed installer. Version + size are shown so the
-                             download is never a surprise; a blank source is stated, not faked. -->
-                        <div
-                            v-if="mxcInstall"
-                            class="mt-2 grid gap-1"
-                            data-testid="workspace-mxc-install"
+                        <button
+                            type="button"
+                            role="radio"
+                            data-testid="workspace-execution-mode-mxc"
+                            class="rounded-md border p-3 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                            :class="executionMode === 'windows-mxc' ? 'border-primary' : ''"
+                            :disabled="mxcCardDisabled"
+                            :aria-checked="executionMode === 'windows-mxc'"
+                            @click="chooseExecutionMode('windows-mxc')"
                         >
+                            <span class="flex items-center gap-2 text-sm font-semibold">
+                                {{ t("workspace.executionModeMxc") }}
+                                <span
+                                    v-if="mxcPreflight?.maturity === 'experimental'"
+                                    class="rounded border border-amber-500/40 px-1.5 py-0.5 text-xs font-normal text-amber-600"
+                                >
+                                    {{ t("workspace.maturityExperimental") }}
+                                </span>
+                            </span>
+                            <span
+                                class="mt-1 block text-xs text-muted-foreground"
+                                data-testid="workspace-execution-mxc-status"
+                                >{{ cardStatus(mxcPreflight) }}</span
+                            >
+                            <span
+                                v-if="mxcInstall?.state === 'managed' && mxcInstall.managedVersion"
+                                class="mt-1 block text-xs text-muted-foreground"
+                                data-testid="workspace-mxc-managed-version"
+                                >{{
+                                    t("workspace.mxcInstalledVersion", {
+                                        version: mxcInstall.managedVersion,
+                                    })
+                                }}</span
+                            >
+                        </button>
+
+                        <div
+                            v-if="showMxcGuidance"
+                            data-testid="workspace-mxc-guidance"
+                            class="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-950/30"
+                        >
+                            <p class="text-xs text-muted-foreground">
+                                {{ t("workspace.mxcUnavailableGuidance") }}
+                            </p>
+                            <!-- Managed installer. Version + size are shown so the
+                             download is never a surprise; a blank source is stated, not faked. -->
+                            <div
+                                v-if="mxcInstall"
+                                class="mt-2 grid gap-1"
+                                data-testid="workspace-mxc-install"
+                            >
+                                <Button
+                                    v-if="showMxcInstallCta"
+                                    type="button"
+                                    variant="outline"
+                                    data-testid="workspace-mxc-install-cta"
+                                    :disabled="mxcInstalling || mxcInstallLoading"
+                                    @click="installManagedMxc"
+                                >
+                                    {{
+                                        mxcInstalling
+                                            ? t("workspace.mxcInstalling")
+                                            : t("workspace.mxcInstallCta", {
+                                                  version: mxcVersionLabel,
+                                                  size: mxcSizeMb,
+                                              })
+                                    }}
+                                </Button>
+                                <p
+                                    v-else-if="
+                                        mxcInstall.state === 'missing' &&
+                                        mxcInstall.installSupported === false
+                                    "
+                                    class="text-xs text-muted-foreground"
+                                    data-testid="workspace-mxc-source-missing"
+                                >
+                                    {{ t("workspace.mxcSourceNotConfigured") }}
+                                </p>
+                                <p
+                                    v-if="mxcInstallError"
+                                    class="text-xs text-destructive"
+                                    data-testid="workspace-mxc-install-error"
+                                >
+                                    {{ t("workspace.mxcInstallFailed") }}: {{ mxcInstallError }}
+                                </p>
+                            </div>
                             <Button
-                                v-if="showMxcInstallCta"
                                 type="button"
                                 variant="outline"
-                                data-testid="workspace-mxc-install-cta"
-                                :disabled="mxcInstalling || mxcInstallLoading"
-                                @click="installManagedMxc"
+                                class="mt-2"
+                                data-testid="workspace-switch-to-host"
+                                :disabled="!hostAvailable"
+                                @click="switchToHostExecution"
                             >
-                                {{
-                                    mxcInstalling
-                                        ? t("workspace.mxcInstalling")
-                                        : t("workspace.mxcInstallCta", {
-                                              version: mxcVersionLabel,
-                                              size: mxcSizeMb,
-                                          })
-                                }}
+                                {{ t("workspace.switchToHostExecution") }}
                             </Button>
-                            <p
-                                v-else-if="
-                                    mxcInstall.state === 'missing' &&
-                                    mxcInstall.installSupported === false
-                                "
-                                class="text-xs text-muted-foreground"
-                                data-testid="workspace-mxc-source-missing"
-                            >
-                                {{ t("workspace.mxcSourceNotConfigured") }}
-                            </p>
-                            <p
-                                v-if="mxcInstallError"
-                                class="text-xs text-destructive"
-                                data-testid="workspace-mxc-install-error"
-                            >
-                                {{ t("workspace.mxcInstallFailed") }}: {{ mxcInstallError }}
-                            </p>
                         </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="mt-2"
-                            data-testid="workspace-switch-to-host"
-                            :disabled="!hostAvailable"
-                            @click="switchToHostExecution"
-                        >
-                            {{ t("workspace.switchToHostExecution") }}
-                        </Button>
-                    </div>
 
-                    <button
-                        type="button"
-                        data-testid="workspace-execution-mode-host"
-                        class="rounded-md border p-3 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-                        :class="executionMode === 'windows-host' ? 'border-primary' : ''"
-                        :disabled="hostCardDisabled"
-                        :aria-pressed="executionMode === 'windows-host'"
-                        @click="chooseExecutionMode('windows-host')"
-                    >
-                        <span class="flex items-center gap-2 text-sm font-semibold">
-                            <ShieldAlert class="size-3.5 text-amber-600" aria-hidden="true" />
-                            {{ t("workspace.executionModeHost") }}
-                        </span>
-                        <span class="mt-1 block text-xs text-muted-foreground">{{
-                            t("workspace.hostBackendDesc")
-                        }}</span>
-                        <span
-                            class="mt-1 block text-xs text-muted-foreground"
-                            data-testid="workspace-execution-host-status"
-                            >{{ cardStatus(hostPreflight) }}</span
+                        <button
+                            type="button"
+                            role="radio"
+                            data-testid="workspace-execution-mode-host"
+                            class="rounded-md border p-3 text-left transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+                            :class="executionMode === 'windows-host' ? 'border-primary' : ''"
+                            :disabled="hostCardDisabled"
+                            :aria-checked="executionMode === 'windows-host'"
+                            @click="chooseExecutionMode('windows-host')"
                         >
-                    </button>
+                            <span class="flex items-center gap-2 text-sm font-semibold">
+                                <ShieldAlert class="size-3.5 text-amber-600" aria-hidden="true" />
+                                {{ t("workspace.executionModeHost") }}
+                            </span>
+                            <span class="mt-1 block text-xs text-muted-foreground">{{
+                                t("workspace.hostBackendDesc")
+                            }}</span>
+                            <span
+                                class="mt-1 block text-xs text-muted-foreground"
+                                data-testid="workspace-execution-host-status"
+                                >{{ cardStatus(hostPreflight) }}</span
+                            >
+                        </button>
+                    </div>
 
                     <!-- 无隔离确认语义上属于「宿主执行」这个后端，紧跟其后。 -->
                     <div

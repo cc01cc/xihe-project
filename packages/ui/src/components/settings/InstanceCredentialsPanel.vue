@@ -548,7 +548,10 @@ async function submitReveal(): Promise<void> {
                                 t("settings.instanceResources.credentials.fieldKind")
                             }}</Label>
                             <Select v-model="formKind" data-form-field="select.required">
-                                <SelectTrigger data-testid="instance-credentials-form-kind">
+                                <SelectTrigger
+                                    class="min-w-0"
+                                    data-testid="instance-credentials-form-kind"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -569,7 +572,10 @@ async function submitReveal(): Promise<void> {
                                 t("settings.instanceResources.credentials.fieldTier")
                             }}</Label>
                             <Select v-model="formTier" data-form-field="select.required">
-                                <SelectTrigger data-testid="instance-credentials-form-tier">
+                                <SelectTrigger
+                                    class="min-w-0"
+                                    data-testid="instance-credentials-form-tier"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>

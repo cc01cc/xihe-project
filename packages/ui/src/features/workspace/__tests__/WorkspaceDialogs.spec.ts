@@ -231,7 +231,9 @@ describe("WorkspaceCreateDialog current single-page flow", () => {
         expect(mxc.disabled).toBe(false);
         expect(host.disabled).toBe(false);
         await clickBody('[data-testid="workspace-execution-mode-host"]');
-        expect(host.getAttribute("aria-pressed")).toBe("true");
+        // 互斥后端卡用 radiogroup/radio 表达（select-hygiene SH5），选中态读 aria-checked。
+        expect(host.getAttribute("role")).toBe("radio");
+        expect(host.getAttribute("aria-checked")).toBe("true");
         expect(submitDisabled()).toBe(true);
         expect(
             document.body.querySelector('[data-testid="workspace-submit-blocked"]')?.textContent,

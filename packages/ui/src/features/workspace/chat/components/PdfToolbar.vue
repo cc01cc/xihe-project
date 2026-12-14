@@ -44,7 +44,7 @@ const emit = defineEmits<{
             :model-value="String(scale)"
             @update:model-value="(value) => emit('update:scale', Number(value))"
         >
-            <SelectTrigger class="text-xs border rounded px-1 py-0.5">
+            <SelectTrigger class="min-w-0 text-xs border rounded px-1 py-0.5">
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>

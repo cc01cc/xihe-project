@@ -159,7 +159,7 @@ void loadWorkspaces();
                 <SelectTrigger
                     id="credential-bind-workspace"
                     data-testid="credential-bind-workspace"
-                    class="rounded-md border border-border bg-background px-2 py-1 text-xs"
+                    class="min-w-0 rounded-md border border-border bg-background px-2 py-1 text-xs"
                 >
                     <SelectValue :placeholder="'—'" />
                 </SelectTrigger>

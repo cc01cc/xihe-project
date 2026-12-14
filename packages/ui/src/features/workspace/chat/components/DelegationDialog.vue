@@ -127,7 +127,7 @@ function submit() {
                         <SelectTrigger
                             id="delegation-principal"
                             data-testid="delegation-principal-select"
-                            class="h-8 rounded-lg border border-input bg-primary px-2.5 text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+                            class="min-w-0 h-8 rounded-lg border border-input bg-primary px-2.5 text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
                         >
                             <SelectValue :placeholder="t('chat.delegation.principalPlaceholder')" />
                         </SelectTrigger>

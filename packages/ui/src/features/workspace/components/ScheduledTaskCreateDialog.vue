@@ -455,7 +455,7 @@ function handleOpenChange(open: boolean) {
                             <FieldRoot name="intervalUnit" class="contents">
                                 <Select v-model="intervalUnit" data-form-field="select.required">
                                     <SelectTrigger
-                                        class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                        class="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
                                         data-testid="st-create-interval-unit"
                                     >
                                         <SelectValue />
@@ -526,7 +526,7 @@ function handleOpenChange(open: boolean) {
                             <FieldRoot name="delayUnit" class="contents">
                                 <Select v-model="delayUnit" data-form-field="select.required">
                                     <SelectTrigger
-                                        class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                        class="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
                                         data-testid="st-create-delay-unit"
                                     >
                                         <SelectValue />
@@ -569,7 +569,7 @@ function handleOpenChange(open: boolean) {
                     <Select v-model="targetKind" data-form-field="select.required">
                         <SelectTrigger
                             id="st-target-kind"
-                            class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            class="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
                             data-testid="st-create-target-kind"
                         >
                             <SelectValue />
@@ -605,7 +605,7 @@ function handleOpenChange(open: boolean) {
                         </FieldLabel>
                         <Select v-model="targetSessionId" data-form-field="select.required">
                             <SelectTrigger
-                                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                class="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm"
                                 data-testid="st-create-session"
                             >
                                 <SelectValue

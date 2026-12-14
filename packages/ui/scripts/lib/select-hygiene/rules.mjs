@@ -13,60 +13,15 @@ export const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const DEFAULT_UI_ROOT = path.resolve(HERE, "..");
 
 /**
- * 存量基线：SH3 调用点（首跑实测）+ SH5 的 1 组
- * （features/workspace/components/WorkspaceCreateDialog.vue 的执行模式开关按钮对）。
- * 只减不增：数量变小要删基线（WARN），变小之外任何新增都红。reviewBy 过期即失败。
+ * 存量基线：已清零（SH3/SH4/SH5 全部按真实面修掉，见 task-4 交付回执）。
+ *
+ * 保留空表而不是删字段：门用同一条 `compareBaseline` 逻辑判「新增即红 / 存量只减」，
+ * 空表即零容忍，任何新违规都会以 added 红出来；reviewBy 留在未来日期只为兼容门的字段读取，
+ * 不再有任何存量可豁免。
  */
 export const BASELINE = Object.freeze({
     reviewBy: "2027-03-31",
-    entries: [
-        { rule: "SH3", file: "src/components/settings/ContextTemplatesPanel.vue", count: 1 },
-        {
-            rule: "SH3",
-            file: "src/components/settings/credentials/CredentialBindingsSection.vue",
-            count: 1,
-        },
-        { rule: "SH3", file: "src/components/settings/InstanceCredentialsPanel.vue", count: 2 },
-        { rule: "SH3", file: "src/components/settings/RoleBindingsPanel.vue", count: 2 },
-        {
-            rule: "SH3",
-            file: "src/features/org-members/components/OrgUnitWritePanel.vue",
-            count: 3,
-        },
-        {
-            rule: "SH3",
-            file: "src/features/workspace/chat/components/DelegationDialog.vue",
-            count: 1,
-        },
-        { rule: "SH3", file: "src/features/workspace/chat/components/PdfToolbar.vue", count: 1 },
-        { rule: "SH3", file: "src/features/workspace/components/ParticipantRow.vue", count: 2 },
-        {
-            rule: "SH3",
-            file: "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-            count: 4,
-        },
-        {
-            rule: "SH3",
-            // 环境页拆分后这段 SelectTrigger 落在 execution 卡片里，
-            // 这里只**重指向**（判据与计数不变）；旧路径留着会让门扫不到对象。
-            file: "src/features/workspace/components/environment/EnvironmentExecutionCard.vue",
-            count: 1,
-        },
-        // SH4 存量：显式 align="end" 的菜单（都在业务页）⇒ 基线登记，只减不增；
-        // 逐文件修法与行号见交付回执。
-        { rule: "SH4", file: "src/components/sidebar/Sidebar.vue", count: 1 },
-        { rule: "SH4", file: "src/features/workspace/chat/components/SessionItem.vue", count: 1 },
-        {
-            rule: "SH4",
-            file: "src/features/workspace/chat/components/WorkspaceSessionGroups.vue",
-            count: 1,
-        },
-        {
-            rule: "SH5",
-            file: "src/features/workspace/components/WorkspaceCreateDialog.vue",
-            count: 1,
-        },
-    ],
+    entries: [],
 });
 
 export const SCAN_EXTS = new Set([".vue"]);

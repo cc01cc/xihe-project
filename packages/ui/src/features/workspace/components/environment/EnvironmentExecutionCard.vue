@@ -206,7 +206,7 @@ function handleExecutionModeChange(value: string): void {
                             "
                         >
                             <SelectTrigger
-                                class="rounded border bg-background px-2 py-1 text-xs"
+                                class="min-w-0 rounded border bg-background px-2 py-1 text-xs"
                                 aria-labelledby="workspace-execution-mode-label"
                                 aria-describedby="workspace-execution-mode-hint"
                                 data-testid="workspace-execution-mode"
