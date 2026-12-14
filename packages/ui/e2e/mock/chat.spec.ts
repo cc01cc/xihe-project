@@ -280,7 +280,9 @@ test.describe("Chat", () => {
             "语言包必须提供 workspace.statusBarUsage（i18n 键缺了要红）",
         ).not.toBeNull();
         const usageText = usageTemplate!.replace("{input}", "120").replace("{output}", "30");
-        await expect(statusBar.getByTestId("workspace-status-usage")).toHaveText(usageText, {
+        // `workspace-status-usage` 里还嵌着 cost 与来源两个子 span（各自有 testid 单独断言），
+        // 所以这里只能断言「包含」计数文本，不能整段 `toHaveText`。
+        await expect(statusBar.getByTestId("workspace-status-usage")).toContainText(usageText, {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(statusBar.getByTestId("workspace-status-usage-cost")).toHaveText("$0.012");

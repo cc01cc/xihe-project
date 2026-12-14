@@ -128,18 +128,22 @@ export const orgApi = {
         if (params.parentId) search.set("parentId", params.parentId);
         if (params.q) search.set("q", params.q);
         const suffix = search.size > 0 ? `?${search.toString()}` : "";
-        const data = await apiGet<{ nodes: ApiOrgUnitNode[] }>(`/org-units${suffix}`);
-        return data.nodes;
+        const data = await apiGet<{ nodes?: ApiOrgUnitNode[] }>(`/org-units${suffix}`);
+        // 缺 `nodes`（旧 CP / 兜底桩 / 部分错误页）不能把 `undefined` 交给调用方：
+        // Vue Query 会报 `Query data cannot be undefined` 并把它当异常，页面白屏且进三通道门。
+        // 组织单元读面「没有单元」与「没取到」在 UI 上同形（都是空列表），所以按空数组降级。
+        return Array.isArray(data.nodes) ? data.nodes : [];
     },
     async listOrgUnitMembers(
         unitId: string,
         opts: { includeDescendants?: boolean } = {},
     ): Promise<ApiOrgUnitMember[]> {
         const suffix = opts.includeDescendants ? "?includeDescendants=true" : "";
-        const data = await apiGet<{ members: ApiOrgUnitMember[] }>(
+        const data = await apiGet<{ members?: ApiOrgUnitMember[] }>(
             `/org-units/${encodeURIComponent(unitId)}/members${suffix}`,
         );
-        return data.members;
+        // 同上：缺字段按空列表降级，避免 `undefined` 冒泡成 Vue Query 异常。
+        return Array.isArray(data.members) ? data.members : [];
     },
     async listOrgUnitMemberCandidates(
         unitId: string,

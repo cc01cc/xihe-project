@@ -98,3 +98,16 @@ mock 车道跑 `e2e/chain-proof.setup.ts`：`resolveExpectedChain()` 先定期�
 （共用一个 `test-results/` 会互删，失败信息里不会有任何断言，伪装成测试失败）。
 
 `XIHE_E2E_PROFILE=host|compose` 按 `@host` 标记筛选车道；默认 `all`。
+
+## 全量 mock 车道：耗时预算 ≤10 分钟
+
+全量（`mise run test:mock`）必须压在这条预算内，口径是**固定的**：
+
+- `--workers=4`（`mise.toml` 的 `[tasks."test:mock"]` 已固化）：281 个用例串行要 29.5 分钟，
+  4 worker 实测 **6.1 分钟**；提高并行度前先确认单机内存（本机 32 逻辑核 / 31 GB 可到 8）。
+- **一次只跑一个车道**：`workers` 并行只在同一份 dev server 内共享模块图；跨车道并发会各自编译，
+  反而拖慢并制造首帧假红（2026-12-14 实测：四车道并跑时 `page.goto` 30s 超时成片出现）。
+- 需要更快就**分片**：按 `XIHE_UI_PORT`（每片不同端口）与 `XIHE_MOCK_OUTPUT_DIR` 隔离，
+  每片 `--shard=i/N`；4 片实测可到 2 分钟内，但要求机器空闲且各片产物目录互不覆盖。
+- 优化用的取证开关：`XIHE_MOCK_OUTPUT_DIR` 隔离产物、`--output` 隔离 Playwright artifact 目录；
+  历史上并发车道互相清 `test-results/` 曾造成 `browserContext.close ENOENT` 假失败。
