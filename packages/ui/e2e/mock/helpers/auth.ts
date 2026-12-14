@@ -31,6 +31,7 @@ import { installShellAgentStubs } from "./auth-shell-agent";
 import { installShellWorkspaceStubs } from "./auth-shell-workspace";
 import { installStreamStubs } from "./auth-streams";
 import { installWorkspaceListStubs } from "./auth-workspace";
+import { installSessionGrantAndAuditStubs } from "./auth-grant-audit";
 
 /**`XH_FIXTURE_WORKSPACE_EVENTS=off` 只在首次生效时喊一次，避免刷屏。 */
 let warnedLegacyWorkspaceEvents = false;
@@ -362,4 +363,6 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     await installShellWorkspaceStubs(page);
     await installStreamStubs(page, { runs, approvals });
     await installWorkspaceListStubs(page, { options, runs });
+    // 会话授权 + 审计流水：两条「一进页面就读」的读面，缺桩只会让严格门误红。
+    await installSessionGrantAndAuditStubs(page);
 }

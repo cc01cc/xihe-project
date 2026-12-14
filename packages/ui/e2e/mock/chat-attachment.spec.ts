@@ -3,6 +3,15 @@ import { ChatPage } from "../page-objects/pages";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { fulfilJson } from "./helpers/route-stubs";
 
+/**
+ * 读侧契约是 `SessionMessagePage`（`{messages, limit, truncated}`，见
+ * `src/composables/api/sessions.ts` 的 `mapRawMessages`）：回裸数组会让客户端
+ * `page.messages.map` 抛 TypeError，被 page-failures 记成「非预期 console error」。
+ */
+function messagePage(messages: Array<Record<string, unknown>>) {
+    return { messages, limit: 50, truncated: false };
+}
+
 const sessionId = "attachment-session";
 
 test.describe("Chat attachment persistence", () => {
@@ -44,7 +53,7 @@ test.describe("Chat attachment persistence", () => {
         });
 
         await page.route(`**/api/v1/sessions/${sessionId}/messages*`, async (route) => {
-            await fulfilJson(route, messagesResponse);
+            await fulfilJson(route, messagePage(messagesResponse));
         });
 
         const chat = new ChatPage(page);
@@ -124,7 +133,7 @@ test.describe("Chat attachment persistence", () => {
         });
 
         await page.route(`**/api/v1/sessions/${sessionId}/messages*`, async (route) => {
-            await fulfilJson(route, []);
+            await fulfilJson(route, messagePage([]));
         });
 
         const chat = new ChatPage(page);

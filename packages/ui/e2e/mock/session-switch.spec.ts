@@ -240,16 +240,20 @@ test.describe("Session switch between chat and workspace", () => {
             await fulfilJson(
                 route,
                 historyReads >= 2
-                    ? [
-                          {
-                              id: "replayed-message",
-                              sessionId: firstSession,
-                              role: "ASSISTANT",
-                              content: "replayed response",
-                              createdAt: new Date().toISOString(),
-                          },
-                      ]
-                    : [],
+                    ? {
+                          messages: [
+                              {
+                                  id: "replayed-message",
+                                  sessionId: firstSession,
+                                  role: "ASSISTANT",
+                                  content: "replayed response",
+                                  createdAt: new Date().toISOString(),
+                              },
+                          ],
+                          limit: 50,
+                          truncated: false,
+                      }
+                    : { messages: [], limit: 50, truncated: false },
             );
         });
 

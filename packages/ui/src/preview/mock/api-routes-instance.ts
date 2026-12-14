@@ -252,6 +252,22 @@ export function handleInstanceRoutes(ctx: MockRouteContext): boolean | void {
      * 对象结果 → `structuredContent`；字符串结果 → `content[0].text`；
      * 工具级失败 → `result.isError=true`（不是 JSON-RPC error，前端两条通路的文案不同）。
      */
+    /**
+     * 审计列表（`api.listAuditEntries`，`composables/api/misc.ts:181-193`）：
+     * 真页面（审计页、MCP 审计区块、审批策略页的关联流水）一进来就 GET 这条，
+     * 缺它即 404 + 红条。预览账号确实没有审计流水 ⇒ 给**合法空集**（空态是真实形态；
+     * 编行数据会把「无记录」这条形态从预览里抹掉）。分页字段照 openapi 回显，不是 0。
+     */
+    if (path === "/audit/entries" && (req.method ?? "GET") === "GET") {
+        const rawPage = Number(url.searchParams.get("page") ?? 0);
+        const rawSize = Number(url.searchParams.get("size") ?? 20);
+        const page = Number.isFinite(rawPage) ? Math.max(Math.trunc(rawPage), 0) : 0;
+        const size = Number.isFinite(rawSize)
+            ? Math.min(Math.max(Math.trunc(rawSize), 1), 200)
+            : 20;
+        return respond(200, { entries: [], page, size, total: 0 });
+    }
+
     if (path === "/mcp" && (req.method ?? "GET") === "POST") {
         let raw = "";
         req.on("data", (chunk) => {

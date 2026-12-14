@@ -12,7 +12,7 @@
  *   ⑤ 设置（Provider/模型） ⑥ 审批浮层 ⑦ 运行状态/错误态 ⑧ 首装/登录
  *
  * 快照落点：
- *   baseline: packages/xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline/
+ *   baseline: packages/ui/e2e/mock/a11y-name-baseline/（仓内，与 a11y-axe-baseline 同一放置规则）
  *   current : A03-xihe/packages/ui/test-results/a11y-name-snapshot/（运行产物，不入库）
  *
  * 首轮基线：`XIHE_A11Y_SNAPSHOT_UPDATE=1` 跑本 spec。

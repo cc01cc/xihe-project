@@ -1,0 +1,301 @@
+{
+    "task": "task-762",
+    "face": {
+        "id": "07-runtime-environment",
+        "label": "⑦ 运行状态 / 环境"
+    },
+    "locales": {
+        "zh-CN": [
+            {
+                "role": "button",
+                "name": "查看完整指纹"
+            },
+            {
+                "role": "button",
+                "name": "服务已连接 · 最近成功 刚刚 · 重试连接"
+            },
+            {
+                "role": "button",
+                "name": "复制"
+            },
+            {
+                "role": "button",
+                "name": "复制完整 UUID"
+            },
+            {
+                "role": "button",
+                "name": "更多操作"
+            },
+            {
+                "role": "button",
+                "name": "更多操作"
+            },
+            {
+                "role": "button",
+                "name": "工作台"
+            },
+            {
+                "role": "button",
+                "name": "技术详情"
+            },
+            {
+                "role": "button",
+                "name": "技术详情"
+            },
+            {
+                "role": "button",
+                "name": "切换导航面板"
+            },
+            {
+                "role": "button",
+                "name": "日历"
+            },
+            {
+                "role": "button",
+                "name": "设置"
+            },
+            {
+                "role": "button",
+                "name": "释放运行资源"
+            },
+            {
+                "role": "button",
+                "name": "收起导航面板 · 会话面板"
+            },
+            {
+                "role": "button",
+                "name": "收起全局导航"
+            },
+            {
+                "role": "button",
+                "name": "刷新"
+            },
+            {
+                "role": "button",
+                "name": "退出登录"
+            },
+            {
+                "role": "button",
+                "name": "消息"
+            },
+            {
+                "role": "button",
+                "name": "新建工作区"
+            },
+            {
+                "role": "button",
+                "name": "在工作区「Mock Workspace」新建会话"
+            },
+            {
+                "role": "button",
+                "name": "资源"
+            },
+            {
+                "role": "button",
+                "name": "自动化任务"
+            },
+            {
+                "role": "button",
+                "name": "组织成员"
+            },
+            {
+                "role": "button",
+                "name": "Mock Workspace"
+            },
+            {
+                "role": "combobox",
+                "name": "执行模式"
+            },
+            {
+                "role": "link",
+                "name": "工作台"
+            },
+            {
+                "role": "link",
+                "name": "跳到主内容"
+            },
+            {
+                "role": "link",
+                "name": "Mock Workspace"
+            },
+            {
+                "role": "tab",
+                "name": "成员"
+            },
+            {
+                "role": "tab",
+                "name": "概览"
+            },
+            {
+                "role": "tab",
+                "name": "环境"
+            },
+            {
+                "role": "tab",
+                "name": "决策"
+            },
+            {
+                "role": "tab",
+                "name": "任务"
+            },
+            {
+                "role": "tab",
+                "name": "设置"
+            },
+            {
+                "role": "tab",
+                "name": "资源"
+            },
+            {
+                "role": "tab",
+                "name": "自动化任务"
+            }
+        ],
+        "en-US": [
+            {
+                "role": "button",
+                "name": "Automations"
+            },
+            {
+                "role": "button",
+                "name": "Calendar"
+            },
+            {
+                "role": "button",
+                "name": "Collapse global navigation"
+            },
+            {
+                "role": "button",
+                "name": "Collapse navigation panel · Sessions panel"
+            },
+            {
+                "role": "button",
+                "name": "Copy"
+            },
+            {
+                "role": "button",
+                "name": "Copy full UUID"
+            },
+            {
+                "role": "button",
+                "name": "Logout"
+            },
+            {
+                "role": "button",
+                "name": "Messages"
+            },
+            {
+                "role": "button",
+                "name": "Mock Workspace"
+            },
+            {
+                "role": "button",
+                "name": "More actions"
+            },
+            {
+                "role": "button",
+                "name": "More actions"
+            },
+            {
+                "role": "button",
+                "name": "New session in workspace “Mock Workspace”"
+            },
+            {
+                "role": "button",
+                "name": "New workspace"
+            },
+            {
+                "role": "button",
+                "name": "Org members"
+            },
+            {
+                "role": "button",
+                "name": "Refresh"
+            },
+            {
+                "role": "button",
+                "name": "Release execution resources"
+            },
+            {
+                "role": "button",
+                "name": "Resources"
+            },
+            {
+                "role": "button",
+                "name": "Service connected · Last success just now · Retry connection"
+            },
+            {
+                "role": "button",
+                "name": "Settings"
+            },
+            {
+                "role": "button",
+                "name": "Show full fingerprint"
+            },
+            {
+                "role": "button",
+                "name": "Technical details"
+            },
+            {
+                "role": "button",
+                "name": "Technical details"
+            },
+            {
+                "role": "button",
+                "name": "Toggle navigation panel"
+            },
+            {
+                "role": "button",
+                "name": "Workbench"
+            },
+            {
+                "role": "combobox",
+                "name": "Execution mode"
+            },
+            {
+                "role": "link",
+                "name": "Mock Workspace"
+            },
+            {
+                "role": "link",
+                "name": "Skip to main content"
+            },
+            {
+                "role": "link",
+                "name": "Workbench"
+            },
+            {
+                "role": "tab",
+                "name": "Automations"
+            },
+            {
+                "role": "tab",
+                "name": "Decisions"
+            },
+            {
+                "role": "tab",
+                "name": "Environment"
+            },
+            {
+                "role": "tab",
+                "name": "Members"
+            },
+            {
+                "role": "tab",
+                "name": "Overview"
+            },
+            {
+                "role": "tab",
+                "name": "Resources"
+            },
+            {
+                "role": "tab",
+                "name": "Settings"
+            },
+            {
+                "role": "tab",
+                "name": "Tasks"
+            }
+        ]
+    }
+}

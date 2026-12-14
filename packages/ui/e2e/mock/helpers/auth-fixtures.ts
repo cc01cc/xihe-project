@@ -108,6 +108,10 @@ export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> =
         "profile.model": "text-embedding-3-small",
     },
     "job-policy": { defaultTimeoutSecs: 3600, maxTimeoutSecs: 86400 },
+    // 出站白名单域（CP `ProviderEgressConfigReader` 三键；前端 schema 见
+    // `src/components/settings/configLayerPanelSchemas.ts:146-164`）。空集 = 只允许默认行为，
+    // 与「预览账号没配过出站白名单」的真实形态一致，不编造主机名。
+    "provider-egress": { allowedHosts: "", allowLoopback: false, allowPrivate: false },
     rag: { chunkSize: 512, chunkOverlap: 64, topK: 6, minScore: 0.35 },
     "user-preference": { theme: "dark", language: "zh-CN" },
     logging: {

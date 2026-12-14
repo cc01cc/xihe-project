@@ -31,17 +31,17 @@ export const SNAPSHOT_LOCALE_KEY = { "zh-Hans": "zh-CN", en: "en-US" } as const;
 export const UPDATE_BASELINE = process.env.XIHE_A11Y_SNAPSHOT_UPDATE === "1";
 export const MOCK_DIR = import.meta.dirname;
 /**
- * The upstream evidence directory was archived out of the working tree. xhkit keeps the
- * canonical read-only copy beside the gate, mirroring the gate's own fallback resolver.
- * A baseline is evidence, not a place to rewrite blindly: keep the copy in xhkit and
- * point the spec at the same source the gate reads.
+ * Baseline lives **in this repo** beside the spec (`e2e/mock/a11y-name-baseline/`),
+ * same placement rule as `e2e/mock/a11y-axe-baseline/`. The old copy sat under
+ * `packages/ui/xhkit/...` and disappeared with the xhkit retirement — a baseline nobody
+ * can read is not a baseline, it is a permanent red.
+ *
+ * A baseline is evidence, not a place to rewrite blindly: regenerate with
+ * `XIHE_A11Y_SNAPSHOT_UPDATE=1` only when the accessible-name change is intended,
+ * and review the JSON diff before committing it.
  */
 export const BASELINE_DIR =
-    process.env.XIHE_A11Y_SNAPSHOT_BASELINE ??
-    path.resolve(
-        MOCK_DIR,
-        "../../../xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline",
-    );
+    process.env.XIHE_A11Y_SNAPSHOT_BASELINE ?? path.resolve(MOCK_DIR, "../a11y-name-baseline");
 export const CURRENT_DIR =
     process.env.XIHE_A11Y_SNAPSHOT_CURRENT ??
     path.resolve(MOCK_DIR, "../../test-results/a11y-name-snapshot");

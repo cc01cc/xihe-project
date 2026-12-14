@@ -30,9 +30,13 @@ import { mockPersonalAgentPrincipals } from "./data/agentPrincipals";
 // 角色页的原子目录 —— 从 CP policy 源码派生（43 = 40 action + 3 capability），
 // 不抄第二份清单；派生与边界见 data/roleCatalog.ts 文件头。
 import { mockRoleCatalog } from "./data/roleCatalog";
+// 会话授权读/写面（拆出独立模块，避免本文件超 max-lines 500）。
+import { handleSessionGrantRoute } from "./api-routes-sessions-grant";
 
 // 工作区**自动化任务**与**仓库状态**两条读面 —— 缺它们时页面是
 // 「请求失败」红条 / 文件树面板常驻「加载失败」。夹具与出处见 data/scheduledTasks.ts 文件头。
+
+// 会话授权（grant）的类型、夹具与处理在 `api-routes-sessions-grant.ts`（本文件 max-lines 500）。
 
 export function handleSessionRoutes(ctx: MockRouteContext): boolean | void {
     const { path, req, res, respond, url, log } = ctx;
@@ -110,6 +114,8 @@ export function handleSessionRoutes(ctx: MockRouteContext): boolean | void {
      * 里对真实 CP 的逐条留档 —— 不桩它们，聊天列一挂载就是真 404 +
      * 「Failed to load …」console error（夹具缺口会伪装成产品回归）。
      */
+    // 会话级授权（GET 读投影 / PUT 带 If-Match 写）在 `api-routes-sessions-grant.ts`。
+    if (handleSessionGrantRoute(ctx)) return true;
     const sessionItemMatch = path.match(/^\/sessions\/([^/]+)(\/.*)?$/);
     if (sessionItemMatch && methodIsGet) {
         const sessionId = sessionItemMatch[1];
@@ -118,8 +124,38 @@ export function handleSessionRoutes(ctx: MockRouteContext): boolean | void {
         if (!session) return respond(404, { code: "SESSION_NOT_FOUND" });
         if (suffix === "") return respond(200, session);
         if (suffix === "/messages") {
-            // 契约（openapi listMessages）：无 limit/before ⇒ **裸数组**（全量、升序）。
-            return respond(200, mockSessionMessages[sessionId] ?? []);
+            /**
+             * 契约（openapi listMessages）：
+             *   无 limit/before ⇒ **裸数组**（全量、升序）；
+             *   带 limit 或 before ⇒ **分页信封** `{messages, limit, truncated, nextCursor?}`。
+             * 客户端（`composables/api/sessionMessage.ts:275-285` 的 getMessages）恒带 limit，
+             * 所以这里必须两种形态都实现 —— 只给裸数组会让聊天面首屏抛 TypeError，
+             * 而那会被 page-failures 判成「真 404/console error」，把夹具缺口伪装成产品回归。
+             */
+            const all = mockSessionMessages[sessionId] ?? [];
+            const limitParam = url.searchParams.get("limit");
+            const beforeParam = url.searchParams.get("before");
+            if (limitParam === null && beforeParam === null) return respond(200, all);
+            const parsed = Number(limitParam ?? 50);
+            const limit = Number.isFinite(parsed)
+                ? Math.min(Math.max(Math.trunc(parsed), 1), 200)
+                : 50;
+            // 游标指向上一页最旧一条；再往前取 limit 条。未知游标 ⇒ 合法空页（不猜位置）。
+            let end = all.length;
+            if (beforeParam !== null) {
+                const cursor = all.findIndex((row) => row.id === beforeParam);
+                if (cursor < 0) return respond(200, { messages: [], limit, truncated: false });
+                end = cursor;
+            }
+            const start = Math.max(0, end - limit);
+            const page = all.slice(start, end);
+            const hasOlder = start > 0;
+            return respond(200, {
+                messages: page,
+                limit,
+                truncated: hasOlder,
+                ...(hasOlder ? { nextCursor: page[0]?.id ?? null } : {}),
+            });
         }
         if (suffix === "/branches") {
             return respond(200, {

@@ -309,8 +309,33 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
             // 分页请求（`?before=`）必须交给调用方注册的窄路由 —— 否则通配兜底会把
             // 「加载更早」的响应替换成首屏数据，prepend 结果被覆盖（实测 scrollHeight
             // 从 88530 崩回 698 重载）。通配只应答**首屏**（无 before）。
-            if (!new URL(route.request().url()).searchParams.has("before")) {
-                await fulfilJson(route, messages[sessionId] ?? []);
+            //
+            // 首屏也走契约的分页信封：客户端 `getMessages` 恒带 `limit`，只认
+            // `{messages, limit, truncated}`（`composables/api/sessionMessage.ts:275-285`）。
+            // 这里回裸数组会让首屏 `messagePage.messages` 为 undefined，
+            // 抛 TypeError 并被 page-failures 判成「产品回归」——夹具缺口伪装成真 bug。
+            const firstPageUrl = new URL(route.request().url());
+            if (!firstPageUrl.searchParams.has("before")) {
+                const limitParam = firstPageUrl.searchParams.get("limit");
+                const received = messages[sessionId] ?? [];
+                if (limitParam === null) {
+                    await fulfilJson(route, received);
+                    return;
+                }
+                const parsed = Number(limitParam);
+                const limit = Number.isFinite(parsed)
+                    ? Math.min(Math.max(Math.trunc(parsed), 1), 200)
+                    : 50;
+                const end = received.length;
+                const start = Math.max(0, end - limit);
+                const pageItems = received.slice(start, end);
+                const hasOlder = start > 0;
+                await fulfilJson(route, {
+                    messages: pageItems,
+                    limit,
+                    truncated: hasOlder,
+                    ...(hasOlder ? { nextCursor: pageItems[0]?.id ?? null } : {}),
+                });
                 return;
             }
         }
