@@ -2,6 +2,8 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { fulfilJson } from "./helpers/route-stubs";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
+import { installChromeSkillsStub } from "./helpers/chrome-gap-stubs";
 
 /**
  * task-118（D-1907 rev7 红线）：**会话页不挂工作区级导航带**。
@@ -22,6 +24,12 @@ const CHAT_PATH = `/workbench/${WORKSPACE_ID}/session/session-1`;
 async function setupFixtures(page: Page) {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Chrome Test" }] });
+    // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩注册更晚（后注册优先）⇒ 会吃掉
+    // `GET /sessions/{id}/grant` 并回 404；会话设置摘要行点开后 `SessionContextPanel` 必定读它。
+    // 在本 spec 的会话页/设置面板断言前重装 grant 桩，避免 page-failures 把正文全过的用例判红。
+    await installSessionGrantAndAuditStubs(page);
+    // 会话设置面板同时读技能定义列表（带 query 的 `/api/v1/skills`）；共享桩缺尾随通配 ⇒ 404。
+    await installChromeSkillsStub(page);
     await page.addInitScript(() => {
         localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
     });

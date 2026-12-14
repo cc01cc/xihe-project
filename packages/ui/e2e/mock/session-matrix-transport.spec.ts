@@ -12,7 +12,12 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
-import { setupMockParticipants, setupMockProviderBinding } from "./helpers/session-matrix";
+import {
+    MATRIX_AGENT_ALPHA,
+    matrixRoster,
+    setupMockParticipants,
+    setupMockProviderBinding,
+} from "./helpers/session-matrix";
 import { installContextEventStream, pushContextEvent } from "./helpers/context-events";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { fulfilJson } from "./helpers/route-stubs";
@@ -26,6 +31,18 @@ test.describe("会话矩阵 M5 — 并发排队", () => {
     }) => {
         await setupMockAuth(page, { sse: { tokens: ["工作流进行中"], holdOpen: true } });
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Matrix M5" }] });
+        // 入队前 `guardProviderBinding`（`useChatFollowUpQueue.ts:144` → `useChatProviderBinding.ts:76-104`）
+        // 在**没指定 TO 收件人**时，靠「`deliveryDefaults` 含 "to" 的启用 AGENT」挑默认智能体；
+        // 名册里一个都没有就判「未知智能体」，只弹补模型配置对话框、不发 POST（实测截图）。
+        // 共享名册 `matrixRoster()` 的 agent 没写 `deliveryDefaults`（那是 TO 预置 chip 的来源，
+        // 见 `useRecipientTargets.ts:57-66`），这里在用例内补一个默认 TO agent，不改共享夹具。
+        const defaultToAgent = { ...MATRIX_AGENT_ALPHA, deliveryDefaults: ["to"] };
+        const roster = matrixRoster().map((participant) =>
+            participant.participantId === defaultToAgent.participantId
+                ? defaultToAgent
+                : participant,
+        );
+        await setupMockParticipants(page, SESSION_ID, { participants: roster });
         await setupMockProviderBinding(page, SESSION_ID);
 
         const enqueued: Array<Record<string, unknown>> = [];
@@ -79,6 +96,10 @@ test.describe("会话矩阵 M5 — 并发排队", () => {
             (response) =>
                 response.url().includes(`/sessions/${SESSION_ID}/follow-ups`) &&
                 response.request().method() === "POST",
+            // `playwright.config.ts` 的 `use.actionTimeout=5000` 也是等待类 API 的默认上限；
+            // 入队要连过 guardProviderBinding + branch 解析两个异步跳，机器被并行 lane 压住时
+            // 5 s 会在合法路径上假红。这里等的是**一次明确的 wire 请求**，用长超时不算掩盖竞态。
+            { timeout: LONG_TIMEOUT_MS },
         );
         await page.getByTestId("chat-queue-button").click();
         expect((await queued).status(), "follow-ups accepted").toBe(202);

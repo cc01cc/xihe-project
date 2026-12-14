@@ -253,10 +253,15 @@ for (const route of allRoutes) {
             const sessionPath = (suffix: string) =>
                 requestUrl.pathname.endsWith(`/sessions/test-session/${suffix}`);
             if (sessionPath("messages")) {
+                // 读面契约是 **分页外壳** `ApiSessionMessagePage`（`sessionMessage.ts:152-158`：
+                // `messages`/`limit`/`truncated`/`nextCursor`），不是裸数组。回 `[]` 时
+                // `useChatMessages.ts:347` 读 `messagePage.messages` 得到 undefined ⇒
+                // `mapRawMessages` 抛 TypeError ⇒ 控制台错误 ⇒ 本条「0 console errors」判红
+                // （不是把断言放宽：外壳补齐后页面真的零错误）。
                 await route2.fulfill({
                     status: 200,
                     contentType: "application/json",
-                    body: JSON.stringify([]),
+                    body: JSON.stringify({ messages: [], limit: 100, truncated: false }),
                 });
                 return;
             }

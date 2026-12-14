@@ -4,6 +4,7 @@
  */
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
 import { fulfilJson } from "./helpers/route-stubs";
 
 const MOBILE = { width: 390, height: 844 };
@@ -16,6 +17,10 @@ test.describe("390×844 session first screen", () => {
     test("chat is the visible first screen; editor is not the body", async ({ page }) => {
         await setupMockAuth(page);
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Mobile chat" }] });
+        // `setupMockSessions` 的 `**/api/v1/sessions/**` 兜底后注册、优先生效，会盖掉
+        // `setupMockAuth` 挂的 `GET /sessions/{id}/grant` 桩 ⇒ 会话配置/成员面真 404，
+        // 三通道 page-failures 门把用例判红（几何断言其实全过）。授权桩在会话夹具后重挂。
+        await installSessionGrantAndAuditStubs(page);
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
 
         await expect(page.getByTestId("workspace-workbench-mobile")).toBeVisible();
@@ -58,6 +63,7 @@ test.describe("390×844 session first screen", () => {
     test("members entry never stacks a second modal over the primary chat", async ({ page }) => {
         await setupMockAuth(page);
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Mobile chat" }] });
+        await installSessionGrantAndAuditStubs(page);
         // Seed zero-agent roster (the modal-stacking repro) through the public contract.
         await page.route(`**/api/v1/sessions/${SESSION_ID}/participants*`, (route) =>
             fulfilJson(route, {

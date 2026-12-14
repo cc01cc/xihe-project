@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { MOCK_DEFAULT_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { fulfilJson } from "./helpers/route-stubs";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
 
 /**
  * 首页点击可达性：移动端没有 GlobalRail，因此 picker 的全局索引与移动抽屉必须承担
@@ -310,6 +311,9 @@ test.describe("首页点击可达性", () => {
                 workspaceId: MOCK_DEFAULT_WORKSPACE_ID,
                 sessions: [{ id: SESSION_ID, title: "Reachability session" }],
             });
+            // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩更晚注册（后注册优先）⇒ 会吃掉
+            // `GET /sessions/{id}/grant` 回 404，page-failures 三通道把正文全过的用例判红。
+            await installSessionGrantAndAuditStubs(page);
             await page.goto(`/workbench/${MOCK_DEFAULT_WORKSPACE_ID}`, {
                 waitUntil: "domcontentloaded",
             });
@@ -401,6 +405,9 @@ test.describe("首页点击可达性", () => {
                 workspaceId: MOCK_DEFAULT_WORKSPACE_ID,
                 sessions: [{ id: SESSION_ID, title: "Reachability session" }],
             });
+            // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩更晚注册（后注册优先）⇒ 会吃掉
+            // `GET /sessions/{id}/grant` 回 404，page-failures 三通道把正文全过的用例判红。
+            await installSessionGrantAndAuditStubs(page);
             await installShellStubs(page);
 
             for (const destination of DRAWER_DESTINATIONS) {
@@ -446,6 +453,9 @@ test.describe("首页点击可达性", () => {
                 workspaceId: MOCK_DEFAULT_WORKSPACE_ID,
                 sessions: [{ id: SESSION_ID, title: "Reachability session" }],
             });
+            // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩更晚注册（后注册优先）⇒ 会吃掉
+            // `GET /sessions/{id}/grant` 回 404，page-failures 三通道把正文全过的用例判红。
+            await installSessionGrantAndAuditStubs(page);
             await page.goto(`/workbench/${MOCK_DEFAULT_WORKSPACE_ID}/session/${SESSION_ID}`, {
                 waitUntil: "domcontentloaded",
             });

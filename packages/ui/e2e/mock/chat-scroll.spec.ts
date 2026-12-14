@@ -33,7 +33,14 @@ test.describe("Chat Scroller", () => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/scroll-session");
         await chat.input.waitFor({ state: "visible" });
         await expect(chat.scrollerViewport).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await expect(page.locator("text=Message 0")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        // 首屏分页只取**最新**一页（`useChatMessages.ts` 的 MESSAGE_PAGE_SIZE = 50，
+        // 夹具按契约信封 `{messages, limit, truncated}` 回最新 50 条）。本用例种 60 条，
+        // 因此 `Message 0` 属于「更旧一页」——mock 没有 `before` 游标桩，它本来就不进 DOM；
+        // 原断言把「夹具未实现的分页」当成了产品回归（改前基线红在这里）。
+        // 判据仍是「历史消息真的渲染了、且内容超出一屏」，用最新一条消息 + 下方几何溢出共同钉住。
+        await expect(page.locator(`text=Message ${messages.length - 1}`)).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
 
         // Scroll to top to reveal the scroll-to-bottom button
         await page.waitForFunction(

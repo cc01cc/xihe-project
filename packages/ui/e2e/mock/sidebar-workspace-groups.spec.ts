@@ -291,17 +291,31 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
             );
 
             await page.goto(`/workbench/${WS_A}/session/${ACTIVE_SESSION_ID}`);
-            await expect(page.getByTestId("sidebar-groups-error")).toBeVisible({
+            // 现行产品把「工作区列表读失败」分成两态（`WorkspaceSessionGroups.vue:495/546-561`）：
+            // 无可用的工作区兜底数据时才是硬错误块 `sidebar-groups-error`；只要本地还有可用的分组
+            // 投影就降级为**警告条** `sidebar-groups-warning` + `sidebar-groups-warning-retry`，
+            // 并继续展示缓存行（不把用户的数据藏起来）。本夹具已种了活动会话，所以走降级态；
+            // 原断言钉的是退役的「一失败就整块清空」形态（语义陈旧）。
+            const warning = page.getByTestId("sidebar-groups-warning");
+            await expect(warning, "degraded banner instead of clearing the list").toBeVisible({
                 timeout: EXPECT_TIMEOUT_MS,
             });
-            await expect(page.getByTestId("sidebar-groups-retry")).toBeVisible();
-            await expect(page.getByTestId("sidebar").getByTestId("session-item")).toHaveCount(0);
+            // 文案走本地化瞬时面：可读文案 + 稳定错误码，不含 CP 的英文 detail，也不含堆栈。
+            await expect(warning).toContainText("请求失败");
+            await expect(warning).toContainText("API_ERROR");
+            await expect(warning).not.toContainText("workspace list failed");
+            await expect(page.getByTestId("sidebar-groups-warning-retry")).toBeVisible();
+            await expect(
+                page.getByTestId("sidebar").getByTestId("session-item"),
+                "cached rows survive the degraded read",
+            ).toHaveCount(1);
 
             shouldFail = false;
-            await page.getByTestId("sidebar-groups-retry").click();
-            await expect(page.getByTestId("sidebar-groups-error")).toHaveCount(0, {
+            await page.getByTestId("sidebar-groups-warning-retry").click();
+            await expect(page.getByTestId("sidebar-groups-warning")).toHaveCount(0, {
                 timeout: EXPECT_TIMEOUT_MS,
             });
+            await expect(page.getByTestId("sidebar-groups-error")).toHaveCount(0);
             const emptyGroup = page.getByTestId(`sidebar-workspace-group-${WS_B}`);
             await emptyGroup.getByTestId(`sidebar-workspace-group-toggle-${WS_B}`).click();
             await expect(emptyGroup.getByTestId("sidebar-empty-no-session")).toBeVisible({

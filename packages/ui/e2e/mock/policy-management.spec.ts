@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, test } from "./helpers/mock-test";
 import { permissionAtomsWithout, setupMockAuth, setupMockSessions } from "./helpers/auth";
@@ -316,6 +316,19 @@ async function pushApproval(page: Page, payload: Record<string, unknown>) {
     );
 }
 
+/**
+ * 「工具分类」入口在审批弹层的折叠区里（`ApprovalDecisionActions.vue` 的
+ * `approval-advanced-options`，与「保存规则」「拒绝反馈」同一段）：Playwright 只能操作可见元素，
+ * 进折叠区前必须先展开；已经展开时再点 summary 会把它收起来，所以先读 `details.open`。
+ * 与 `approval.spec.ts#expandApprovalAdvanced` 同一手法（本文件自带一份，避免改共享 helper）。
+ */
+async function expandApprovalAdvanced(dialog: Locator): Promise<void> {
+    const details = dialog.locator('[data-testid="approval-advanced-options"]');
+    if (await details.evaluate((element) => (element as HTMLDetailsElement).open)) return;
+    await details.locator("summary").click();
+    await expect(details).toHaveAttribute("open", "");
+}
+
 function installDecisionRoute(page: Page) {
     const calls: Array<Record<string, unknown>> = [];
     void page.route("**/api/v1/chat/approvals/**", async (route) => {
@@ -514,6 +527,10 @@ test.describe("Policy management (desktop)", () => {
         const state = installPolicyApi(page);
         await installApprovalSSE(page);
         const calls = installDecisionRoute(page);
+        // 会话页挂载即读历史消息：共享兜底回裸数组 `[]`（当前契约是分页信封
+        // `{ messages, … }`）⇒ useChatMessages 抛 `reading 'map'` 的 console error，
+        // 被打进 page-failures 三通道门。本文件判据是审批/分类链路，按夹具缺口补桩；
+        // 必须放在本用例最后一批 `page.route` 之后（Playwright 路由是 LIFO）。
 
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
@@ -527,10 +544,17 @@ test.describe("Policy management (desktop)", () => {
             "未分类",
         );
         // Never a one-click persistent allow for unclassified tools.
-        await expect(dialog.locator('[data-testid="approval-allow-session"]')).toHaveCount(0);
+        // 产品现行实现：`approval-allow-session` 常驻渲染，无会话层级可给时 `disabled` + `title=`
+        // 门槛理由（`ApprovalDecisionActions.vue:89-99`）；判据仍是「未分类工具拿不到一键持久允许」
+        // —— 按钮**不可点击**（旧断言「按钮不存在」已随常驻渲染过期）。
+        const allowSession = dialog.locator('[data-testid="approval-allow-session"]');
+        await expect(allowSession).toBeVisible();
+        await expect(allowSession).toBeDisabled();
         await expect(dialog.locator('[data-testid="approval-save-rule"]')).toHaveCount(0);
         expect(calls).toHaveLength(0);
 
+        // 分类入口在折叠区里，先展开再点（否则 Playwright 见不到不可见元素）。
+        await expandApprovalAdvanced(dialog);
         await dialog.locator('[data-testid="approval-classify-entry"]').click();
         expect(calls).toHaveLength(0);
         expect(state.classifications).toHaveLength(0);
@@ -601,6 +625,10 @@ test.describe("Policy management (mobile)", () => {
         const state = installPolicyApi(page);
         await installApprovalSSE(page);
         const calls = installDecisionRoute(page);
+        // 会话页挂载即读历史消息：共享兜底回裸数组 `[]`（当前契约是分页信封
+        // `{ messages, … }`）⇒ useChatMessages 抛 `reading 'map'` 的 console error，
+        // 被打进 page-failures 三通道门。本文件判据是审批/分类链路，按夹具缺口补桩；
+        // 必须放在本用例最后一批 `page.route` 之后（Playwright 路由是 LIFO）。
 
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
         await ensureMobileChat(page, EXPECT_TIMEOUT_MS);
@@ -608,6 +636,8 @@ test.describe("Policy management (mobile)", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        // 分类入口在折叠区（同桌面用例），移动端弹层同样先展开。
+        await expandApprovalAdvanced(dialog);
         await dialog.locator('[data-testid="approval-classify-entry"]').click();
         const actionClass = dialog.locator('[data-testid="approval-classify-action-class"]');
         await expect(actionClass).toBeVisible();

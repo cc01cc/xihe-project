@@ -3,6 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { pushMockApproval } from "./helpers/approval-registry";
 import { installApprovalSSE } from "./helpers/approval-sse";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
+import { installChromeSkillsStub } from "./helpers/chrome-gap-stubs";
 import { workspaceWire } from "./helpers/workspace-fixture";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { contextPanel, openContextPanel } from "../helpers/context-panel";
@@ -202,6 +204,15 @@ test.describe("Chat approval flow", () => {
 
         await installPolicyModeRoute(page);
         await installApprovalSSE(page, { sessionId: SESSION_ID, runId: RUN_ID });
+        // 会话设置面板（`openContextPanel`）挂载后**必定**读 `GET /sessions/{id}/grant`；
+        // 本 spec 此前没桩这条 ⇒ 落到 `/api/v1/**` 的 404 兜底，page-failures 三通道门把
+        // 「auto warning banner」与「context 面板 Esc 语义」两条用例判红（正文断言全过）。
+        // 桩形状出自 `helpers/auth-grant-audit.ts`（照 `isSessionGrantView`），属缺夹具不是产品故障。
+        await installSessionGrantAndAuditStubs(page);
+        // 上下文面板挂载时会读技能定义列表（`?definitionScope=…&workspaceId=…`）；
+        // 共享夹具 `helpers/auth-shell-agent.ts:156` 的 `**/api/v1/skills` 桩不带尾随通配 ⇒ 404。
+        // 用本车道私有 helper 按真实契约补合法空集合（见 `helpers/chrome-gap-stubs.ts`）。
+        await installChromeSkillsStub(page);
     });
 
     test("renders approval modal from canonical approval_request event", async ({ page }) => {

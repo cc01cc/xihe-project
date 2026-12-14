@@ -100,8 +100,11 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
 
             const dialog = page.locator('[data-testid="modal-content"]');
             await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-            await expect(dialog.locator("text=write file")).toBeVisible();
-            await expect(dialog.locator("text=src/main.rs")).toBeVisible();
+            // 用 testid 定位而不是 `text=write file`：同一段 action 文案在抽屉里出现两次 ——
+            // 可读面 `approval-action`（ApprovalSummary.vue:226）与技术详情折叠区里的
+            // `approval-raw-action`（:258）。折叠区仍在 DOM 中，文本定位会撞 strict mode。
+            await expect(dialog.getByTestId("approval-action")).toHaveText("write file");
+            await expect(dialog.getByTestId("approval-target")).toContainText("src/main.rs");
         });
 
         test("approval modal shows approve and reject buttons", async ({ page }) => {

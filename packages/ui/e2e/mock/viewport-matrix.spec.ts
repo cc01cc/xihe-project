@@ -5,10 +5,16 @@ import { expectPlatformScreenshot } from "../helpers/visual";
 import { openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
 import { fulfilJson } from "./helpers/route-stubs";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
 
 async function setupViewportFixtures(page: Page) {
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Viewport Test" }] });
+    // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩注册在 `setupMockAuth` 的 grant 桩之后
+    // （Playwright 后注册优先）⇒ 会吃掉 `GET /sessions/{id}/grant` 并回 404，page-failures 三通道
+    // 把「移动端 sheets」「mobile Files 基线」两条判红（正文断言全过）。会话设置面板一挂载就读它。
+    // 因此在 setupMockSessions **之后**重装 grant 桩（同 `helpers/auth-grant-audit.ts` 的合法投影）。
+    await installSessionGrantAndAuditStubs(page);
     await page.addInitScript(() => {
         localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
     });

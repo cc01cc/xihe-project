@@ -2,6 +2,7 @@
 import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
 import { openContextPanel } from "../helpers/context-panel";
 import path from "node:path";
 import fs from "node:fs";
@@ -68,6 +69,10 @@ test.describe("Context templates (PLAN-0414)", () => {
         await setupMockSessions(page, {
             sessions: [{ id: SESSION_ID, title: "Binding session" }],
         });
+        // `setupMockSessions` 的 `**/api/v1/sessions/**` 通配兜底后注册、优先生效，
+        // 会盖掉 `setupMockAuth` 里挂好的 `GET /sessions/{id}/grant` 桩 ⇒ 打开上下文面板时真 404，
+        // 三通道 page-failures 门把整条用例判红（正文断言全过）。授权桩因此要在会话夹具之后再挂。
+        await installSessionGrantAndAuditStubs(page);
 
         // The pinned binding, as the CP would persist it. The Session projection must
         // reflect this after the PATCH: `SessionContextTemplate` applies the PATCH response

@@ -2,6 +2,8 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
+import { installChromeSkillsStub } from "./helpers/chrome-gap-stubs";
 
 const SESSION_ID = "budget-exhausted-session";
 
@@ -40,6 +42,13 @@ test.describe("Run budget exhaustion surface", () => {
         await setupMockSessions(page, {
             sessions: [{ id: SESSION_ID, title: "Budget" }],
         });
+        // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩注册更晚（后注册优先）⇒ 会吃掉
+        // `GET /sessions/{id}/grant` 回 404；宽视口下会话设置面板一挂载就读它，page-failures 把
+        // 正文断言全过的用例判红。在 setupMockSessions 之后重装 grant 桩。
+        await installSessionGrantAndAuditStubs(page);
+        // 会话设置面板还会读技能定义列表（带 query 的 `/api/v1/skills`）；共享桩缺尾随通配 ⇒ 404，
+        // page-failures 会把正文全过的用例判红（见 `helpers/chrome-gap-stubs.ts`）。
+        await installChromeSkillsStub(page);
 
         // 数「新 run 的请求次数」—— 只有它才能区分「直接开新 run」与「进了 follow-up 队列」。
         const chatPosts: string[] = [];
@@ -108,6 +117,13 @@ test.describe("Run budget exhaustion surface", () => {
         await setupMockSessions(page, {
             sessions: [{ id: SESSION_ID, title: "Budget" }],
         });
+        // `setupMockSessions` 的 `**/api/v1/sessions/**` 通用桩注册更晚（后注册优先）⇒ 会吃掉
+        // `GET /sessions/{id}/grant` 回 404；宽视口下会话设置面板一挂载就读它，page-failures 把
+        // 正文断言全过的用例判红。在 setupMockSessions 之后重装 grant 桩。
+        await installSessionGrantAndAuditStubs(page);
+        // 会话设置面板还会读技能定义列表（带 query 的 `/api/v1/skills`）；共享桩缺尾随通配 ⇒ 404，
+        // page-failures 会把正文全过的用例判红（见 `helpers/chrome-gap-stubs.ts`）。
+        await installChromeSkillsStub(page);
 
         await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
         // 390 视口下会话是内联 composer；编辑 drill-down 才回退到 FAB。

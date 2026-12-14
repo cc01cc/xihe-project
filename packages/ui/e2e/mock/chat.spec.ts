@@ -1,6 +1,7 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
 import { contextPanel, openContextPanel } from "../helpers/context-panel";
 import { copyForKey } from "../helpers/select";
 import { expectPlatformScreenshot } from "../helpers/visual";
@@ -216,6 +217,11 @@ test.describe("Chat", () => {
         await setupMockSessions(page, {
             sessions: [{ id: "context-session", title: "Context sources" }],
         });
+        // `setupMockSessions` 会注册 `**/api/v1/sessions/**` 通配兜底（后注册优先），
+        // 把 `setupMockAuth` 里挂好的 `GET /sessions/{id}/grant` 桩盖掉 ——
+        // 上下文面板一展开就真 404，page-failures 三通道门把用例判红（正文断言全过）。
+        // 因此授权桩要在会话夹具之后重挂一次。
+        await installSessionGrantAndAuditStubs(page);
         await page.route("**/api/v1/context/context-session/sources", (route) =>
             fulfilJson(route, {
                 sourceKey: "AGENTS.md",
@@ -252,15 +258,29 @@ test.describe("Chat", () => {
         await setupMockSessions(page, { sessions: [{ id: "usage-session", title: "Usage line" }] });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/usage-session");
-        await page.getByTestId("chat-input").fill("show usage");
-        await page.getByTestId("chat-input").press("Enter");
+        // 就绪按事件等：路由页是懒加载块，`router.isReady()` 要等块解码完；默认 5 s 的
+        // actionTimeout 在有并行车道的机器上会输给「块解码 + 首次服务端变换」这段墙钟。
+        // 显式给 lane budget（同本文件 :65 的口径），不放松任何断言、也不 sleep。
+        const composer = page.getByTestId("chat-input");
+        await expect(composer).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+        await composer.fill("show usage");
+        await composer.press("Enter");
         // 用量读数**只在底部状态栏**渲染 ——
         // 会话头的 `workspace-usage-cost/source` 与 in/out 已整段移除（`check-session-shell` SS4
         // 钉着「头部不得回潮」）。旧的 `workspace-conversation` 定位因此在 develop 上是空的
         // （改前基线红在这里）。断言口径不变（「一轮 run 后能看到 tokens · cost · 来源」），
         // 只把搜索面换到状态栏节点；wire 原值仍留在 `data-*` 上供排障。
         const statusBar = page.getByTestId("workspace-status-bar");
-        await expect(statusBar.getByText("in 120 · out 30")).toBeVisible({
+        // 状态栏文案走语言包（默认 locale = zh-Hans，`src/i18n/locales.ts:17`），
+        // 不是英文硬编码：`workspace.statusBarUsage` 的 zh 形如 `入 {input} · 出 {output}`。
+        // 判据不变（一轮 run 后能看到 input/output 读数）；文案从语言包取，避免抄副本。
+        const usageTemplate = copyForKey("workspace.statusBarUsage");
+        expect(
+            usageTemplate,
+            "语言包必须提供 workspace.statusBarUsage（i18n 键缺了要红）",
+        ).not.toBeNull();
+        const usageText = usageTemplate!.replace("{input}", "120").replace("{output}", "30");
+        await expect(statusBar.getByTestId("workspace-status-usage")).toHaveText(usageText, {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(statusBar.getByTestId("workspace-status-usage-cost")).toHaveText("$0.012");

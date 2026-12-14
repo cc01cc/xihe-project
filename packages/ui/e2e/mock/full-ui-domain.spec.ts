@@ -500,6 +500,9 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await setupMockAuth(page);
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
+        // 会话页挂载即读历史消息与会话授权：共享兜底对 `/messages` 回裸数组 `[]`
+        // （当前契约是分页信封）、`/grant` 干脆没有兜底 ⇒ 两条 console/404 红点会盖掉
+        // 本用例真正要验的 Files sheet。夹具补在这里，断言本体不动。
         await page.addInitScript(() =>
             localStorage.setItem("xihe-mock-filetree", JSON.stringify([])),
         );
@@ -513,7 +516,12 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         await page.reload();
-        await page.getByTestId("workspace-toolbar-files-mobile").click();
+        // reload 之后工作区壳要重新装配（mock 车道冷启动时 Vite 还可能重打包依赖），
+        // 5s 的 action timeout 偶尔会在工具栏挂载前就到点。这里显式等就绪元素可见
+        // （LONG_TIMEOUT_MS，仍不是固定 sleep），再点 —— 判据仍然是「点 Files 出 sheet」。
+        const filesMobile = page.getByTestId("workspace-toolbar-files-mobile");
+        await expect(filesMobile).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+        await filesMobile.click();
         await expect(page.getByTestId("mobile-files-sheet")).toBeVisible();
     }
 

@@ -4,6 +4,7 @@ import { expectPlatformScreenshot } from "../helpers/visual";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { expectTriggerLabel, selectByTestId } from "../helpers/select";
 import { LAYER_DOMAINS } from "../../src/stores/config";
+import { settingsDomainPath } from "../../src/lib/settingsIa";
 import { ensureDomainExpanded, mockSelfPermissions } from "./helpers/config-settings-fixtures";
 import { mockConfigAPIs } from "./helpers/config-settings-apis";
 import { fulfilJson } from "./helpers/route-stubs";
@@ -62,15 +63,46 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
 
         // 工作区层不在全局设置区（只在 /workspace/:id/settings）——层进 URL 里没有 workspace 段。
-        // 域链接 id 是层限定的 per-domain（`settings-nav-domain-<layer>-<domain>`），
-        // 「全部域链接」语义用前缀选择器取。
-        const hrefs = await page
-            .locator('[data-testid^="settings-nav-domain-"]')
-            .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
-        expect(hrefs.length).toBeGreaterThan(0);
-        expect(hrefs.every((href) => /^\/settings\/(instance|user)\/[\w-]+$/.test(href))).toBe(
-            true,
+        //
+        // 判据从 SSOT 派生（不再用一条通用正则）：每个配置域的 href 必须**正好**是该层该域的路径
+        // （`settingsDomainPath(layer, domain)`），且集合等于该层矩阵。这样"层进 URL"和"域集合从哪来"
+        // 两件事都由 `LAYER_DOMAINS` 一个真源决定，页面自己发明域或拼错路径都会红。
+        //
+        // 两个例外都要写明，不能靠正则放过：
+        //   1. `provider-egress` 是 instance 层配置域，但 IA 把它放在安全分组（`navItemsForLayer` 里被
+        //      过滤掉），所以它不在本组域链接里；
+        //   2. `components`（组件目录）是挂在实例分组下的**全局页**（`CATALOG_SETTINGS_NAV_ITEM.path
+        //      = "/components"`），不是配置域，单独认它的落点。
+        const layerHrefs = await page
+            .locator(
+                '[data-testid^="settings-nav-domain-instance-"], [data-testid^="settings-nav-domain-user-"]',
+            )
+            .evaluateAll((els) =>
+                els.map((el) => ({
+                    id: el.getAttribute("data-testid") ?? "",
+                    href: el.getAttribute("href") ?? "",
+                })),
+            );
+        const domainRows = layerHrefs.filter(
+            (row) => row.id !== "settings-nav-domain-instance-components",
         );
+        // 只钉 instance 层的域链接：本用例自始至终走的是 instance 页，而 user 层分组是折叠的
+        // （折叠态不渲染子项），展开它会引入与"层进 URL"无关的交互前置。user 层的链接集合由
+        // `settings/__tests__/SettingsSidebar.spec.ts` 直接对 SSOT 断（那里离线可测，不必开浏览器）。
+        for (const layer of ["instance"] as const) {
+            const expected = [...LAYER_DOMAINS[layer]]
+                .filter((domain) => !(layer === "instance" && domain === "provider-egress"))
+                .map((domain) => settingsDomainPath(layer, domain))
+                .sort();
+            const actual = domainRows
+                .filter((row) => row.id.startsWith(`settings-nav-domain-${layer}-`))
+                .map((row) => row.href)
+                .sort();
+            expect(actual).toEqual(expected);
+        }
+        expect(
+            layerHrefs.find((row) => row.id === "settings-nav-domain-instance-components")?.href,
+        ).toBe("/components");
         await expectPlatformScreenshot(page, "config-instance-tab.png");
     });
 
@@ -89,7 +121,7 @@ test.describe("Config Settings (three layers)", () => {
     // + 域面板集合等于 SSOT」。
     // 正面守卫比删断言强：删了只能证明「这一刻没写」，将来有人把 tab 拿掉不会有东西变红。
     // 成员 tab 不在此页：成员是一级页 /workspace/:id/members（下方正向守卫）。
-    test("workspace settings page: 四 tab + 配置域面板集合由 SSOT 派生（task-204 翻面）", async ({
+    test("workspace settings page: 五 tab + 配置域面板集合由 SSOT 派生（task-204 翻面）", async ({
         page,
     }) => {
         await mockConfigAPIs(page);
@@ -101,9 +133,11 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
         await expect(page.getByTestId("ws-settings-tab-general")).toBeVisible();
         await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible();
-        // 计数**写死 4**（不是 ≥4）：tab 增删都必须在这里显式改判据，不能静默长出新 tab。
-        // mcp 与 skills 在本页 ⇒ 2 + 2 = 4（计数写死，增删必须显式改判据）。
-        await expect(page.locator('[data-testid^="ws-settings-tab-"]')).toHaveCount(4);
+        // 计数**写死 5**（不是 ≥5）：tab 增删都必须在这里显式改判据，不能静默长出新 tab。
+        // general + config + mcp + skills + audit = 5（`audit` 是后加的工作区层审计页签，
+        // 单测 `WorkspaceSettingsView.spec.ts:250-252` 同一条锁）。
+        await expect(page.locator('[data-testid^="ws-settings-tab-"]')).toHaveCount(5);
+        await expect(page.getByTestId("ws-settings-tab-audit")).toHaveCount(1);
         // 正面守卫：成员 tab 是一级页，不得复活成设置页 tab。
         await expect(page.getByTestId("ws-settings-tab-members")).toHaveCount(0);
         // mcp / skills 有「本工作区」层；credentials / knowledge 仍在资源区，不是本页 tab。

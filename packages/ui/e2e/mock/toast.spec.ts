@@ -10,8 +10,16 @@ test.describe("Toast notifications", () => {
     });
 
     test("renders toast container on page", async ({ page }) => {
-        const container = page.locator('[aria-live="polite"]');
+        // `[aria-live="polite"]` 不再是唯一命中：页面壳里另有 reka/路由的可访问性 live region，
+        // 裸选择器会 strict-mode 冲突（实测 2 个）。判据收敛到 sonner 的 toaster 根节点本身
+        // （容器 + 它的 live 语义），断言强度不降。
+        const container = page.locator("[data-sonner-toaster]");
         await expect(container).toBeAttached();
+        // live 语义在 sonner 的 `<section>` 上（toaster 是它的 `<ol>` 子节点），
+        // 所以按「polite 的 live region 里挂着 toaster」断言，既不放宽也不误配其它 live region。
+        await expect(
+            page.locator('section[aria-live="polite"]').filter({ has: container }),
+        ).toHaveCount(1);
     });
 
     test("displays success toast and captures snapshot", async ({ page }) => {

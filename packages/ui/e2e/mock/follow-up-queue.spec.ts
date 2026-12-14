@@ -1,7 +1,10 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { installSessionGrantAndAuditStubs } from "./helpers/auth-grant-audit";
+import { participantFixture, participantRoster } from "./helpers/session-projections";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { fulfilJson } from "./helpers/route-stubs";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111",
@@ -194,6 +197,31 @@ async function setupFollowUpChat(page: Page, initial: QueueSnapshot = emptyQueue
         await route.fallback();
     });
 
+    // 队列入口在发请求前会 `guardProviderBinding`（`useChatFollowUpQueue.ts:144`）：
+    // 它只认「花名册里有 AGENT 且 `deliveryDefaults` 含 `to`」的默认收件人
+    // （`useChatProviderBinding.ts:98-104` 的 runAgent 回退）。公共花名册 `participantRoster`
+    // 不带 `deliveryDefaults` ⇒ runAgent() 返回 null ⇒ 产品弹「绑定模型」引导并**直接 return**，
+    // 队列 POST 永不发出（改前基线：`waitForResponse` 5s 超时、草稿仍留在输入框）。
+    // 这是夹具缺口（花名册不建模默认收件人），不是产品缺陷：按同一 wire 形状补一条带默认 TO 的记录。
+    // provider/model 已由 participantFixture 默认给出；`provider-connections` 是空集，
+    // inspectAgentModel 因此 fail-open（`useChatProviderBinding.ts:166-168`）。
+    await page.route(`**/api/v1/sessions/${SESSION_ID}/participants`, async (route) => {
+        const participants = participantRoster().map((seed) => {
+            const row = participantFixture(seed);
+            if (seed.principalKind === "AGENT") Object.assign(row, { deliveryDefaults: ["to"] });
+            return row;
+        });
+        await fulfilJson(route, {
+            participants,
+            capabilities: { view: true, manage: true, mention: true, speakAs: true },
+        });
+    });
+
+    // `setupMockSessions` 的 `**/api/v1/sessions/**` 兜底后注册、优先生效，会盖掉
+    // `setupMockAuth` 挂的 `GET /sessions/{id}/grant` 桩 ⇒ 打开会话配置/成员面就真 404，
+    // 三通道 page-failures 门把用例判红（正文断言全过）。授权桩在会话夹具之后再挂一次。
+    await installSessionGrantAndAuditStubs(page);
+
     return { enqueueRequests, chatPostCount: () => chatPostCount };
 }
 
@@ -209,7 +237,9 @@ test("active desktop ChatRun queues the draft and keeps the transcript unchanged
     });
 
     const input = page.getByTestId("chat-input");
-    await expect(input).toBeVisible();
+    // 就绪按事件等：路由页懒加载块解码 + 首次变换在有并行车道的机器上会超过默认 5 s
+    // actionTimeout；显式给断言预算（不 sleep、不放松断言）。
+    await expect(input).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await input.fill("finish the first task");
     const startResponse = page.waitForResponse(
         (response) =>

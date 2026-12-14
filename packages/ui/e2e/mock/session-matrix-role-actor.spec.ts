@@ -110,11 +110,17 @@ test.describe("会话矩阵 M3 — TO 收件人候选", () => {
         await field.fill("e");
         const menu = page.getByTestId("to-targets-menu");
         await expect(menu, "TO typeahead opens").toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        // 现行判据（InputArea.vue:321-325）：未停用 + 有 displayName + 非自己的真人行。
+        // 现行判据（`input-area/useRecipientTargets.ts:35-39`）：非 GUARD + 未停用 + 有 displayName
+        // + 非自己的真人行。**GUARD 不在 TO 候选里**：它是固定系统资产，model intent 不可改，
+        // 选作收件人只会吃到 `GUARD_MODEL_INTENT_IMMUTABLE`；它仍留在名册里供归属展示
+        // （CC 旁听仍可选它，见本文件「CC 可多人」用例）。原断言把 GUARD 当普通人类收件人，属语义陈旧。
         await expect(menu.getByText("Agent Alpha"), "enabled agent offered").toBeVisible();
         await expect(menu.getByText("Agent Beta"), "enabled agent offered").toBeVisible();
         await expect(menu.getByText("Member Two"), "other human offered").toBeVisible();
-        await expect(menu.getByText("Viewer Three"), "other human offered").toBeVisible();
+        await expect(
+            menu.getByText("Viewer Three"),
+            "GUARD is not a selectable TO target",
+        ).toHaveCount(0);
         await expect(menu.getByText("Owner One"), "caller's own human row excluded").toHaveCount(0);
         await expect(menu.getByText("Agent Retired"), "disabled agent never offered").toHaveCount(
             0,

@@ -146,7 +146,10 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
         await expect(discoveryTrigger).toHaveAttribute("aria-expanded", "true");
         const optionText = (await page.getByRole("option").allTextContents()).join(" | ");
         await page.keyboard.press("Escape");
-        expect(optionText).toContain("从 Provider 拉取模型列表");
+        // 产品现行文案是「从模型服务拉取模型列表」（`src/i18n/messages/settings-provider.ts`
+        // 的 `discoveryRemote`）；判据仍是「远端拉取这一档必须在选项里、且不再出现已退役的精选档」，
+        // 只随文案改名同步字面量。
+        expect(optionText).toContain("从模型服务拉取模型列表");
         expect(optionText).toContain("手动输入模型");
         expect(optionText).not.toContain("精选模型");
 

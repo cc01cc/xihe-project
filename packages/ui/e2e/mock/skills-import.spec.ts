@@ -81,9 +81,17 @@ test.describe("实例层技能导入（task-167）", () => {
         await page.route("**/api/v1/me/permissions", (route) =>
             fulfilJson(route, permissionsBody(true)),
         );
-        // 只接列表：`/skills/{id}?includeBody=true` 的正文路径本用例不展开，交给兜底也无妨，
-        // 但为了不让"展开正文"的 200 {} 噪声进 grep，这里显式给列表。
-        await page.route(/\/api\/v1\/skills$/, (route) => fulfilJson(route, { items }));
+        // 面板对**三个作用域**各发一条列表请求（`agentSkill.ts:295-315`：`/skills` = 实例、
+        // `?definitionScope=workspace&workspaceId=…`、`?definitionScope=user`）。
+        // 原正则 `/\/api\/v1\/skills$/` 锚在完整 URL 末尾，带 query 的请求永远不匹配 ⇒
+        // workspace/user 两条落到 404 兜底，`page-failures` 三通道门把用例判红（正文断言全过）。
+        // 判据：实例层 1 行；另两层回**合法空集**（不伪造行，空态照旧可见）。
+        await page.route(/\/api\/v1\/skills(\?|$)/, (route) => {
+            const scope = new URL(route.request().url()).searchParams.get("definitionScope");
+            return fulfilJson(route, {
+                items: scope === null || scope === "instance" ? items : [],
+            });
+        });
         await page.route("**/api/v1/skills/import", (route) => {
             expect(route.request().method()).toBe("POST");
             const body = route.request().postDataJSON() as {
@@ -132,8 +140,15 @@ test.describe("实例层技能导入（task-167）", () => {
         await page.getByTestId("skills-import-submit").click();
 
         // 提交成功后：对话框给"这批发生了什么"（新建 1），面板重取列表 ⇒ 2 行。
-        await expect(page.getByTestId("skills-import-result")).toBeVisible();
-        await expect(page.getByTestId("skills-import-result-summary")).toContainText("新建 1");
+        // `skills-import-result` 这个 testid 在同一时刻命中两个元素：对话框里的成功 Alert
+        // （`SkillsImportDialog.vue:218`）与面板底部的「最近一次导入」摘要
+        // （`SkillsResourceView.vue:524`）—— 产品有意两处都留结果。裸 `getByTestId` 会撞
+        // strict mode（改前基线红在这里），所以按区域收敛到对话框内。
+        const importDialog = page.getByTestId("skills-import-dialog");
+        await expect(importDialog.getByTestId("skills-import-result")).toBeVisible();
+        await expect(importDialog.getByTestId("skills-import-result-summary")).toContainText(
+            "新建 1",
+        );
         await expect(page.locator('[data-testid^="skill-item-"]')).toHaveCount(2);
         await expect(page.getByTestId("skill-item-skill-9001-release-notes-check")).toBeVisible();
     });
@@ -145,9 +160,14 @@ test.describe("实例层技能导入（task-167）", () => {
         await page.route("**/api/v1/me/permissions", (route) =>
             fulfilJson(route, permissionsBody(false)),
         );
-        await page.route(/\/api\/v1\/skills$/, (route) =>
-            fulfilJson(route, { items: [skillRow()] }),
-        );
+        // 同上：列表请求带 query 时原 `$` 锚正则不匹配 ⇒ workspace/user 两条 404。
+        // 实例层给 1 行、其它作用域合法空集。
+        await page.route(/\/api\/v1\/skills(\?|$)/, (route) => {
+            const scope = new URL(route.request().url()).searchParams.get("definitionScope");
+            return fulfilJson(route, {
+                items: scope === null || scope === "instance" ? [skillRow()] : [],
+            });
+        });
 
         // 技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
         await page.goto("/resources/skills?layer=INSTANCE");

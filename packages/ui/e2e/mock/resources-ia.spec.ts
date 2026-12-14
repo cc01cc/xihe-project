@@ -46,6 +46,9 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
             capabilities: { isInstanceAdmin: true },
             permissionAtoms: permissionAtomsWithout("MANAGE_ROLES"),
         });
+        // 会话页进入时会读历史消息与会话授权视图：共享兜底对 `/messages` 回裸数组 `[]`
+        // （当前契约是分页信封），`/grant` 无兜底 ⇒ 404。两者都会盖进 page-failures 判据；
+        // 本用例的判据是资源 IA，与它们无关，故按夹具缺口补桩。
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         const rail = page.getByTestId("global-rail-module-resources");
@@ -87,11 +90,15 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         // − 2 个智能体域（`agent-templates` / `agent-runtime`）折 1 个「智能体配置」组
         //  ⇒ 8 − 3 − 2 + 2 = **5 个入口**。域一个都没合并（锁定/继承/env 覆盖仍按域求值）。
         await expect(page.getByTestId("settings-nav-count-user")).toHaveText("5 个入口");
-        // 实例层现在是 **17 个入口**：
-        //    8 个实例配置域折成 7 个入口（3 模型域 −2；2 智能体域 −1）
+        // 实例层现在是 **18 个入口**（票据 17 → 18 是安全组新增
+        // `authorization-overview`「授权总览」入口，`src/lib/settingsOpsGroups.ts` 的 security 组）：
+        //    8 个实例配置域条目（9 个设置域里 `provider-egress` 归安全组，故 —1）
         //  + 1 个设置页跨区入口「UI 组件目录」
-        //  + 2 运维 + 7 安全 = 17
-        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("17 个入口");
+        //  + 2 运维（monitoring / data）
+        //  + 6 安全（browser-tools / file-storage / network-proxy / provider-egress /
+        //      authorization-overview / audit；本用例显式不给 MANAGE_ROLES ⇒ presets 被过滤）
+        //  = 18
+        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("18 个入口");
         await expect(page.getByTestId("settings-nav-domain-instance-components")).toHaveAttribute(
             "href",
             "/components",

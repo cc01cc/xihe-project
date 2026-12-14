@@ -12,7 +12,7 @@
  * 失败态走产品自身规则（useSSE.toolResultStatus）：result 以 `Tool error:` 开头 ⇒ failed。
  * 事件通道：installContextEventStream + pushContextEvent（同 diagnostics.spec）。
  */
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { setupMockParticipants, setupMockProviderBinding } from "./helpers/session-matrix";
@@ -38,6 +38,20 @@ async function prepare(page: Page, title: string): Promise<void> {
     });
 }
 
+/**
+ * 确保工具卡展开——**不能无条件 click**。
+ *
+ * `ToolCallCard.vue:165-171` 的 `mustExpand`（refusal / failed / pending / error / waitingOn / job）
+ * 会在挂载时把卡片**默认展开**；再点一次折叠行反而把它收起来，随后找 `raw-result` / `tool-refusal`
+ * 必然超时（实测失败工具与 refusal 两条）。所以只在 `aria-expanded !== "true"` 时点，点完再钉住状态。
+ */
+async function ensureToolCardExpanded(card: Locator): Promise<void> {
+    if ((await card.getAttribute("aria-expanded")) !== "true") await card.click();
+    await expect(card, "tool card expanded").toHaveAttribute("aria-expanded", "true", {
+        timeout: ACTION_TIMEOUT_MS,
+    });
+}
+
 test.describe("会话矩阵 M8 — 工具与命令过程", () => {
     test("exec_command 卡：执行中→完成，参数与 stdout 可展开查看", async ({ page }) => {
         await prepare(page, "Matrix M8 exec");
@@ -57,7 +71,7 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await expect(card, "completed status label").toContainText("已完成", {
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await card.click();
+        await ensureToolCardExpanded(card);
         await expect(
             page.getByTestId("raw-arguments").first(),
             "command args rendered",
@@ -82,7 +96,7 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await expect(card, "failed status label").toContainText("执行失败", {
             timeout: LONG_TIMEOUT_MS,
         });
-        await card.click();
+        await ensureToolCardExpanded(card);
         await expect(page.getByTestId("raw-result").first()).toContainText("Tool error", {
             timeout: ACTION_TIMEOUT_MS,
         });
@@ -102,13 +116,26 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         });
         const card = page.getByTestId("tool-card-toggle").first();
         await expect(card, "refusal card renders").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await card.click();
+        await ensureToolCardExpanded(card);
         await expect(page.getByTestId("tool-refusal"), "refusal block visible").toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("tool-refusal-code"), "refusal code rendered").toHaveText(
+        // `TOOL_GRANT_DENIED` 有专门的恢复引导（`ToolCallCard.vue:117` 的 `grantRecovery`）：
+        // 卡片渲染 `ErrorRecoveryNotice`（testid `tool-refusal-recovery`）而不是旧的平铺码块，
+        // 错误码按「诊断面」约定收在**默认折叠**的技术详情里（同 `ToolCallCard.spec.ts:683-696`）。
+        // 所以判据是「展开技术详情后码可读」——不是把码放宽成任意文本。
+        const recovery = page.getByTestId("tool-refusal-recovery");
+        await expect(recovery, "grant-denied recovery notice visible").toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(recovery, "raw code stays folded by default").not.toContainText(
             "TOOL_GRANT_DENIED",
         );
+        await page.getByTestId("tool-refusal-recovery-detail-toggle").click();
+        await expect(
+            page.getByTestId("tool-refusal-recovery-code"),
+            "refusal code rendered once the technical detail is expanded",
+        ).toHaveText("TOOL_GRANT_DENIED");
     });
 
     test("超长输出：raw-result 保留开头并显示截断提示", async ({ page }) => {
@@ -122,7 +149,7 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await pushContextEvent(page, "tool_result", { toolCallId: "tc-long", result: longOutput });
         const card = page.getByTestId("tool-card-toggle").first();
         await expect(card, "card renders").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await card.click();
+        await ensureToolCardExpanded(card);
         await expect(page.getByTestId("raw-result").first()).toContainText("BEGIN-OF-LONG-OUTPUT", {
             timeout: ACTION_TIMEOUT_MS,
         });

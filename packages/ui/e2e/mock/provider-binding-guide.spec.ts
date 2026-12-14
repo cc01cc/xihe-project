@@ -154,9 +154,13 @@ test.describe("task-1741: Agent model configuration guard", () => {
 
         const guide = page.getByTestId("provider-binding-guide-body");
         await expect(guide).toBeVisible();
-        await expect(page.getByText("智能体配置存在问题")).toBeVisible();
+        // 产品现行文案（`src/i18n/messages/chat-branch-provider.ts`）：弹层标题是
+        // 「需要补全模型配置」（旧文案「智能体配置存在问题」已退役）；正文点名 Agent 并给出
+        // 「可用的默认模型」这一缺口描述。判据仍是「弹层说明是 Agent 配置缺口、点名 Agent、
+        // 不给一键重试（无自动绑定来源）」，只随文案同步。
+        await expect(page.getByText("需要补全模型配置")).toBeVisible();
         await expect(guide).toContainText("Agent Alpha");
-        await expect(guide).toContainText("缺少可解析的默认模型");
+        await expect(guide).toContainText("可用的默认模型");
         await expect(page.getByTestId("provider-binding-guide-retry")).toHaveCount(0);
         expect(chatCalls).toBe(0);
     });
