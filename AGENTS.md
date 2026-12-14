@@ -32,7 +32,7 @@
   先定契约并同批同步 OpenAPI、消费者、受影响 DEV 与测试，验真实链路（OpenAPI 流程见 `spec/AGENTS.md`）。
 - **配置边界（`DEV-003`）**：bootstrap/deploy env 与 ConfigService 业务配置不同层；配置 key 变更同批同步 schema、导入模板、
   UI 表单与 store 域白名单；新增 `XIHE_*` 变量须登记；env/DB 冲突显式呈现不静默。
-- **日志与 secret**：禁记录原始 token/凭证/私钥/不可信正文（保留脱敏 + secret 扫描门，`DEV-002`）；`.env*` 入库只放非敏感占位，真实凭证由本机或部署注入（`DEV-002/003/024`）。
+- **日志与 secret**：禁记录原始 token/凭证/私钥/不可信正文（保留脱敏；**没有**自动 secret 扫描门，落盘面靠 `logs/` 不入库 + 写侧脱敏 + 评审，`DEV-002/004`）；`.env*` 入库只放非敏感占位，真实凭证由本机或部署注入（`DEV-002/003/024`）。
 - **代码与安全底线**：术语见 `DEV-030`；`catch` 必须记录、转换或重抛（`exception-audit`）；Service 层保留纯函数边界；MCP 逻辑入口无协议会话（入站 403 `MCP_SESSION_INVALID`，`DEV-001/024`）。
 - **验证分级与测试**：L0 默认受影响子集，L1 里程碑，L2 全量三触发点（卡面判据全绿 / 跨层契约合并前 / 发布或归档前）；
   编译/类型/lint 永不冻结；UI/浏览器消费者必跑真实 Playwright，Mock/Compose/Host 串行防 OOM（`DEV-002/020`）。

@@ -76,7 +76,6 @@ A script with no aggregate or explicit entry point is a true orphan.
 | `lint:cp` | Every Checkstyle rule at error severity | `mise run lint` |
 | `lint:runtime` | Clippy `-D warnings` | `mise run lint` |
 | `lint:scripts` | Root scripts oxlint | `mise run lint` |
-| `lint:log-secrets` | Secret scan over logs and evidence | `mise run lint` |
 | `check:types` | UI typecheck (including e2e types) | `mise run typecheck` |
 | `check:openapi` | OpenAPI bundle lint and SSE schema sync | `mise run check:openapi` |
 | `check:migrations` | Migration numbers unique and contiguous | `mise run validate` |

@@ -140,7 +140,8 @@ node packages/pkg/build-installer.mjs
 安全红线：
 
 - token、密码、API key、Authorization 头、cookie 一律不进日志；用户正文只在必要面记录，默认截断与脱敏。
-- 日志泄露扫描是 `mise run lint` 的 `lint:log-secrets`；读取失败即失败，扫描器崩溃不算通过。
+- **没有**自动的日志泄露扫描门（`lint:log-secrets` 与其脚本已于 2026-12 删除：它只扫 git 跟踪的
+  `logs/**`，而该目录整目录被忽略，结构上永远扫到 0 个文件）。日志安全靠写侧脱敏 + `logs/` 不入库，见 `DEV-004 §6`。
 - 关联 ID 必须显式透传，不依赖跨线程 MDC 继承。
 
 ### 4.2 最短真实聊天链路

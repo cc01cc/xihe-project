@@ -83,7 +83,7 @@ Common failure map:
 | `409 SSE_SUBSCRIPTION_REQUIRED` | Open the SSE subscription before sending chat |
 | SSE closes after `done` | Only disconnect, session deletion or an unwritable stream should complete it |
 | First token stalls | Hint tokens append; the no-hint path replaces parser output |
-| Secret in logs | Check `litellm.suppress_debug_info`, redaction and `scan-log-secrets.mjs` |
+| Secret in logs | Check `litellm.suppress_debug_info` and the redactors in `DEV-004 §6.3` (the old `scan-log-secrets` gate is gone: it only scanned git-tracked `logs/`) |
 
 ## 3. One-shot verification
 

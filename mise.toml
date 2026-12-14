@@ -192,9 +192,6 @@ dir = "packages/runtime"
 [tasks."lint:scripts"]
 run = "node packages/ui/node_modules/oxlint/bin/oxlint scripts packages/xihe-cli packages/pkg"
 
-[tasks."lint:log-secrets"]
-run = "node scripts/gates/scan-log-secrets.mts"
-
 [tasks."check:types"]
 run = ["pnpm --dir packages/ui run typecheck", "pnpm --dir packages/ui run typecheck:e2e"]
 
@@ -211,7 +208,7 @@ run = "node scripts/gates/check-ports-parity.mts --require-mirror"
 run = "node scripts/gates/check-public-provenance.mts"
 
 [tasks.lint]
-depends = ["lint:ui", "lint:agent", "lint:cp", "lint:runtime", "lint:scripts", "lint:log-secrets"]
+depends = ["lint:ui", "lint:agent", "lint:cp", "lint:runtime", "lint:scripts"]
 
 [tasks.validate]
 depends = ["lint", "check:types", "check:openapi", "check:migrations", "check:ports", "check:public-provenance"]

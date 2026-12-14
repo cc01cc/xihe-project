@@ -245,14 +245,18 @@ Chat SSE and streaming logs follow Appendix C canonical fields plus these compon
 
 **Log safety**: `main.py` sets `litellm.suppress_debug_info=True` and `log_redact` masks `Authorization:`; `application.properties` reserves `spring.security.user.*` to suppress `Using generated security password`; `RequestIdFilter` is not implicitly inherited across `new Thread()`; the UI `logger` explicitly logs IndexedDB/telemetry failure paths without message body.
 
-### 6.4 Leak Scan Gate
+### 6.4 Leak Scan Gate (removed 2026-12)
 
-```bash
-node scripts/gates/scan-log-secrets.mts [path ...]   # default roots=logs/, only git-TRACKED files
-node scripts/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
-```
+`scripts/gates/scan-log-secrets.mts` was deleted: it only scanned **git-tracked** `.log/.jsonl/.txt`
+files, and `logs/` is git-ignored in this repo, so every run reported `clean (0 tracked file(s)
+scanned)` -- a gate that structurally could not see a single real log line, while `lint:log-secrets`
+and this document both presented it as the leak-scanning stage. (The document also advertised a
+`--selftest` mode the script never had.) What actually protects logs is the writing side: the
+redactors named in §6.3 plus the rule that `logs/` never enters git. If a leak scanner is wanted,
+it has to scan the working tree or a deployed log root, and it must fail when the scan set is empty.
 
-Scans for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields. **Scan face**: only **git-tracked** `.log/.jsonl/.txt` files (via `git ls-files`); untracked files are skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones. **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`.
+Old text kept for the record: it scanned for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields over
+git-tracked `.log/.jsonl/.txt` files only; untracked files were skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones. **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`.
 
 ### 6.5 ChatRun and Provider Audit
 
