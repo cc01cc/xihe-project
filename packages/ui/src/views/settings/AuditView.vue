@@ -102,8 +102,8 @@ onMounted(() => {
 // 能力投影是异步到达的（`/me/permissions`）：挂载时还没有 atom 就只会渲染闸门，
 // 一旦投影到齐、`canRead` 变 true，内容列会渲染出来 —— 此时必须补一次取数，
 // 否则页面停在「有壳、空表、且从没发过请求」的静默态。
-watch(canRead, (canRead) => {
-    if (canRead) void load();
+watch(canRead, (readable) => {
+    if (readable) void load();
 });
 </script>
 
