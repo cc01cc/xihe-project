@@ -7,7 +7,7 @@
  */
 import { computed, reactive, ref, watch } from "vue";
 import type { ComputedRef } from "vue";
-import type { useI18n } from "vue-i18n";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import type { DelegationPolicyValue } from "./delegationPolicyValue";
 import type { HookAdvisorDraft } from "./AgentPrincipalHooksSection.vue";
 import type { AgentModelBindingDraft } from "./AgentModelBindingFields.vue";
@@ -39,7 +39,7 @@ interface DrawerProps {
 
 interface DraftStateContext {
     props: DrawerProps;
-    t: ReturnType<typeof useI18n>["t"];
+    t: RuntimeTranslate;
     K: string;
     chatConnections: ComputedRef<ChatConnectionLike[]>;
     resolveConnectionId: (provider: string, model: string) => string;

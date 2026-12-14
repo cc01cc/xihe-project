@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import ImportPreview, { type ImportData } from "../../components/settings/ImportPreview.vue";
 import { apiRaw, api } from "../../composables/api";
@@ -23,6 +23,7 @@ const t = useT(),
     importFile = ref<File | null>(null),
     showImportPreview = ref(false),
     result = ref<string | null>(null);
+const runtimeT = useRuntimeT();
 /**
  * 导入结果里的 `warnings[]`（CP 按域合并时跳过/降级项，如
  * `provider-connections: 1 credential(s) skipped - rebuild them via …`）。
@@ -93,7 +94,7 @@ const workspaceId = computed(() => authStore.currentWorkspaceId),
  * detail 允许出现在 vendor `Collapsible` 里（默认折叠）；非 ApiError 仍回落到本页文案。</p>
  */
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(widenTranslate(t), cause, fallback);
+    return presentCauseError(runtimeT, cause, fallback);
 }
 
 async function loadRetention() {

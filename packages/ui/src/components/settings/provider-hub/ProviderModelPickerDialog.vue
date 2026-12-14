@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogTitle from "../../ui/dialog/DialogTitle.vue";
@@ -44,7 +44,7 @@ const searchModelValidation = computed(() =>
     validateField("text.optional.medium", searchModel.value, { touched: searchTried.value }),
 );
 
-const discoveryOptions = computed(() => providerHubDiscoveryOptions(widenTranslate(t)));
+const discoveryOptions = computed(() => providerHubDiscoveryOptions(t));
 
 const selectableProviders = computed(() => {
     const query = props.search.trim().toLowerCase();
@@ -67,7 +67,7 @@ const pickerGroups = computed(() => {
         ];
     for (const label of labels) {
         const items = selectableProviders.value.filter(
-            (provider) => pickerGroupLabel(widenTranslate(t), provider) === label,
+            (provider) => pickerGroupLabel(t, provider) === label,
         );
         if (items.length > 0) groups.push({ label, items });
     }
@@ -131,7 +131,7 @@ const pickerGroups = computed(() => {
                                 {{ provider.description || provider.displayName }}
                             </span>
                             <span class="mt-0.5 block text-xs text-muted-foreground">
-                                {{ adapterLabel(widenTranslate(t), provider) }} ·
+                                {{ adapterLabel(t, provider) }} ·
                                 {{ discoveryLabelOf(discoveryOptions, provider.modelDiscovery) }}
                             </span>
                             <span

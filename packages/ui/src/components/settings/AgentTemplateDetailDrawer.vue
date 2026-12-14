@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { CircleAlert, GitCompare, History, Link2, Plus, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
@@ -59,6 +59,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const K = "agentTemplates." as const;
 
 type SectionState<T> =
@@ -75,7 +76,7 @@ const isNotFound = (cause: unknown): boolean =>
     (cause instanceof Error && cause.message.includes("AGENT_TEMPLATE_NOT_FOUND"));
 
 function errorOf(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(widenTranslate(t), cause, fallback);
+    return presentCauseError(runtimeT, cause, fallback);
 }
 
 const detail = ref<SectionState<AgentTemplateSummary>>({ status: "loading" });

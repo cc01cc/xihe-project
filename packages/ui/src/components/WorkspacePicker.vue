@@ -22,7 +22,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { api, type ApiWorkspace, type SessionResponse } from "../composables/api";
 import { standaloneChatPath, workspacePath } from "../lib/routes";
 import { isExplicitPickerEntry } from "../lib/lastLocation";
@@ -135,11 +135,7 @@ async function openWorkspace(workspace: ApiWorkspace): Promise<void> {
         await router.push(workspacePath(workspace.id));
     } catch (cause) {
         logger.error("Open workspace failed", cause);
-        error.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            t("workspacePicker.openFailed"),
-        ).copy;
+        error.value = presentCauseError(runtimeT, cause, t("workspacePicker.openFailed")).copy;
     } finally {
         selecting.value = null;
     }
@@ -151,11 +147,7 @@ async function refreshWorkspaces(): Promise<void> {
         workspaces.value = await api.listWorkspaces();
     } catch (cause) {
         logger.error("Load workspaces failed", cause);
-        error.value = presentCauseError(
-            widenTranslate(t),
-            cause,
-            t("workspacePicker.loadFailed"),
-        ).copy;
+        error.value = presentCauseError(runtimeT, cause, t("workspacePicker.loadFailed")).copy;
     }
 }
 

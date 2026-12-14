@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../ui/button";
@@ -66,7 +66,7 @@ async function loadWorkspaces() {
         const result = await api.listWorkspaces();
         workspaces.value = Array.isArray(result) ? result : [];
     } catch (e) {
-        error.value = credentialErrorText(e, widenTranslate(t));
+        error.value = credentialErrorText(e, t);
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load workspaces for credential bindings", e);
         }
@@ -83,7 +83,7 @@ async function loadAgents() {
         agents.value = Array.isArray(result) ? result : [];
     } catch (e) {
         agents.value = [];
-        error.value = credentialErrorText(e, widenTranslate(t));
+        error.value = credentialErrorText(e, t);
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load workspace agents for credential bindings", e);
         }
@@ -110,7 +110,7 @@ async function apply(bound: boolean) {
         await loadAgents();
         emit("changed");
     } catch (e) {
-        error.value = credentialErrorText(e, widenTranslate(t));
+        error.value = credentialErrorText(e, t);
         if (!(e instanceof ApiError)) {
             logger.warn("Credential binding update failed", e);
         }

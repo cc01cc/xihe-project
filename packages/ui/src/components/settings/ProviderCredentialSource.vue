@@ -21,7 +21,7 @@
  * 另有清单 ↔ 分片 ↔ 聚合入口的互校验 ⇒ 本卡全部文案复用既有键，术语统一走**改值**。</p>
  */
 import { computed } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { Button } from "../ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { createProviderHubLabels } from "./providerHubUx";
@@ -55,7 +55,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
-const { credentialOptionLabel } = createProviderHubLabels(widenTranslate(t));
+const { credentialOptionLabel } = createProviderHubLabels(t);
 
 const selectedCredential = computed<CredentialSummary | null>(
     () => props.options.find((item) => item.id === props.credentialId) ?? null,

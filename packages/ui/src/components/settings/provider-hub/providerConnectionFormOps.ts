@@ -5,8 +5,8 @@
  * 这里只做「读 input + 写表单」的动作，判据与顺序原样搬家。</p>
  */
 import { nextTick } from "vue";
-import type { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
+import type { RuntimeTranslate } from "../../../i18n/useT";
 import { logger } from "../../../lib/logger";
 import { validateField } from "../../../lib/formValidation";
 import { getConnectionTypeImpact } from "../../../services/providerConnectionService";
@@ -17,7 +17,7 @@ import type { UseProviderConnectionsInput } from "./useProviderConnections";
 
 interface FormOpsContext {
     input: UseProviderConnectionsInput;
-    t: ReturnType<typeof useI18n>["t"];
+    t: RuntimeTranslate;
     loadCredentialOptions: () => Promise<void>;
 }
 export function createProviderConnectionFormOps(ctx: FormOpsContext) {

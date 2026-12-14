@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { DisclosureChevron } from "../../ui/disclosure";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import type { ModelPricing } from "../../../types/provider";
@@ -151,7 +151,7 @@ const t = useT();
                             <dd>
                                 {{
                                     formatModalities(
-                                        widenTranslate(t),
+                                        t,
                                         props.lookup.activeModelDetails[model]?.inputModalities,
                                     )
                                 }}
@@ -164,7 +164,7 @@ const t = useT();
                             <dd>
                                 {{
                                     formatModalities(
-                                        widenTranslate(t),
+                                        t,
                                         props.lookup.activeModelDetails[model]?.outputModalities,
                                     )
                                 }}
@@ -177,7 +177,7 @@ const t = useT();
                             <dd>
                                 {{
                                     formatTokenCount(
-                                        widenTranslate(t),
+                                        t,
                                         props.lookup.activeModelDetails[model]?.contextWindowTokens,
                                     )
                                 }}
@@ -190,7 +190,7 @@ const t = useT();
                             <dd>
                                 {{
                                     formatTokenCount(
-                                        widenTranslate(t),
+                                        t,
                                         props.lookup.activeModelDetails[model]?.maxOutputTokens,
                                     )
                                 }}
@@ -203,7 +203,7 @@ const t = useT();
                             <dd>
                                 {{
                                     formatPricing(
-                                        widenTranslate(t),
+                                        t,
                                         props.lookup.activeModelDetails[model]?.pricing,
                                     )
                                 }}

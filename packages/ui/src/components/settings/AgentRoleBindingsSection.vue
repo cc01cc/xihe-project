@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     api,
     type AgentPrincipalOption,
@@ -30,6 +30,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ notice: [message: string]; dirty: [boolean] }>();
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const agents = ref<AgentPrincipalOption[]>([]);
 const selectedPrincipalId = ref("");
@@ -122,7 +123,7 @@ async function loadAgents() {
         agents.value = [];
         bindings.value = [];
         desiredPresetIds.value = [];
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
     } finally {
         loading.value = false;
     }
@@ -139,7 +140,7 @@ async function loadBindings() {
     } catch (cause) {
         bindings.value = [];
         desiredPresetIds.value = [];
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
     } finally {
         loading.value = false;
     }
@@ -191,7 +192,7 @@ async function save() {
             t("settings.presetsBindingsAgentSaved", { count: desiredPresetIds.value.length }),
         );
     } catch (cause) {
-        const failure = presetErrorMessage(cause, widenTranslate(t));
+        const failure = presetErrorMessage(cause, runtimeT);
         // A partial save may have changed the server set; re-read so the next click is truthful.
         await loadBindings().catch(() => undefined);
         // loadBindings clears the surface on success; the user still needs the refusal detail.

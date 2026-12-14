@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import { ArrowLeft, ChevronRight, SlidersHorizontal, Wrench } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -50,6 +50,7 @@ const props = withDefaults(
 );
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const route = useRoute();
 const auth = useAuthStore();
 
@@ -258,8 +259,7 @@ async function save(): Promise<void> {
     } catch (cause) {
         error.value = cause;
         toast.error(
-            presentCauseError(widenTranslate(t), cause, "resources.toolDescriptors.saveFailed")
-                .copy,
+            presentCauseError(runtimeT, cause, "resources.toolDescriptors.saveFailed").copy,
         );
     } finally {
         saving.value = false;

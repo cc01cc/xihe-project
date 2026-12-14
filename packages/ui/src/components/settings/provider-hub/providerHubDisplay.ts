@@ -1,14 +1,14 @@
 import type { ModelPricing } from "../../../types/provider";
 import type { ProviderDefinition, ProviderProxySelection } from "../../../types/providerConnection";
 import type { TemplateOption } from "../../../services/apiRequestTemplates";
-import type { Translate } from "../providerHubUx";
+import type { TypedTranslate } from "../../../i18n/useT";
 
 export interface ProviderHubDiscoveryOption {
     value: ProviderDefinition["modelDiscovery"];
     label: string;
 }
 
-export function providerHubDiscoveryOptions(t: Translate): ProviderHubDiscoveryOption[] {
+export function providerHubDiscoveryOptions(t: TypedTranslate): ProviderHubDiscoveryOption[] {
     return [
         { value: "auto", label: t("settings.providerHub.discoveryAuto") },
         { value: "remote-models", label: t("settings.providerHub.discoveryRemote") },
@@ -24,15 +24,15 @@ export function discoveryLabelOf(
     return options.find((option) => option.value === mode)?.label ?? mode;
 }
 
-export function formatModalities(t: Translate, modalities?: string[]): string {
+export function formatModalities(t: TypedTranslate, modalities?: string[]): string {
     return modalities?.length ? modalities.join(" / ") : t("settings.providerHub.unknown");
 }
 
-export function formatTokenCount(t: Translate, value?: number): string {
+export function formatTokenCount(t: TypedTranslate, value?: number): string {
     return value === undefined ? t("settings.providerHub.unknown") : value.toLocaleString();
 }
 
-export function formatPricing(t: Translate, pricing?: ModelPricing): string {
+export function formatPricing(t: TypedTranslate, pricing?: ModelPricing): string {
     if (!pricing) return t("settings.providerHub.unknown");
     return t("settings.providerHub.pricingFormat", {
         currency: pricing.currency,
@@ -42,7 +42,7 @@ export function formatPricing(t: Translate, pricing?: ModelPricing): string {
     });
 }
 
-export function adapterLabel(t: Translate, provider: ProviderDefinition): string {
+export function adapterLabel(t: TypedTranslate, provider: ProviderDefinition): string {
     return {
         "native-litellm": t("settings.providerHub.adapterNative"),
         "openai-compatible": t("settings.providerHub.adapterOpenAi"),
@@ -50,7 +50,7 @@ export function adapterLabel(t: Translate, provider: ProviderDefinition): string
     }[provider.adapter];
 }
 
-export function pickerGroupLabel(t: Translate, provider: ProviderDefinition): string {
+export function pickerGroupLabel(t: TypedTranslate, provider: ProviderDefinition): string {
     // 按协议族（catalog adapter）一级分组，未来可加组（如 Anthropic）。
     if (provider.adapter === "openai-compatible") return t("settings.providerHub.groupOpenAi");
     if (provider.adapter === "native-litellm") return t("settings.providerHub.groupNative");
@@ -82,7 +82,7 @@ export interface ProviderProxyOption {
     label: string;
 }
 
-export function providerProxyOptions(t: Translate): ProviderProxyOption[] {
+export function providerProxyOptions(t: TypedTranslate): ProviderProxyOption[] {
     return [
         { value: "system", label: t("settings.providerHub.proxySystem") },
         { value: "direct", label: t("settings.providerHub.proxyDirect") },

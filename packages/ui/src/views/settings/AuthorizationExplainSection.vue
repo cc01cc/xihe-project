@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import type { AuthorizationExplainView } from "../../composables/api";
 import { Badge } from "../../components/ui/badge";
@@ -30,6 +30,7 @@ defineProps<{
 const emit = defineEmits<{ run: [] }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const shortId = (value: string | null | undefined): string => crockfordShortId(value, "—");
 </script>
 
@@ -128,7 +129,7 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                     <code
                         class="font-mono text-[11px] text-foreground"
                         :title="explainMissing.actionClass"
-                        >{{ actionLabel(explainMissing.actionClass, widenTranslate(t)) }}</code
+                        >{{ actionLabel(explainMissing.actionClass, runtimeT) }}</code
                     >
                     <code class="font-mono text-[11px] text-muted-foreground">{{
                         explainMissing.resource
@@ -182,7 +183,7 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                         <code
                             class="font-mono text-[11px] text-foreground"
                             :title="ref.actionClass"
-                            >{{ actionLabel(ref.actionClass, widenTranslate(t)) }}</code
+                            >{{ actionLabel(ref.actionClass, runtimeT) }}</code
                         >
                         <code class="font-mono text-[11px] text-muted-foreground">{{
                             ref.grantSource

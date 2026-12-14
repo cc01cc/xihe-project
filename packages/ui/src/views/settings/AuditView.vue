@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { formatDateTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
@@ -37,6 +37,7 @@ const t = useT(),
     // `FormFieldRuleId` for an audit action yet, so these stay optional with an inline bound check.
     actionIssue = ref<string>(""),
     resourceTypeIssue = ref<string>("");
+const runtimeT = useRuntimeT();
 
 const canRead = computed(() => auth.hasInstanceAdminCapability);
 const selectedEntry = computed<AuditInstanceEntry | null>(
@@ -192,19 +193,19 @@ onMounted(() => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <span class="min-w-0 truncate text-sm font-medium">
-                                    {{ auditEntryTitle(widenTranslate(t), entry) }}
+                                    {{ auditEntryTitle(runtimeT, entry) }}
                                 </span>
                                 <span
-                                    v-if="auditEntryReference(widenTranslate(t), entry)"
+                                    v-if="auditEntryReference(runtimeT, entry)"
                                     class="shrink-0 font-mono text-xs text-muted-foreground"
                                 >
-                                    {{ auditEntryReference(widenTranslate(t), entry) }}
+                                    {{ auditEntryReference(runtimeT, entry) }}
                                 </span>
                             </div>
                             <div
                                 class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
                             >
-                                <span>{{ auditEntryTypeLabel(widenTranslate(t), entry) }}</span>
+                                <span>{{ auditEntryTypeLabel(runtimeT, entry) }}</span>
                                 <span>{{ formatTime(entry.createdAt) }}</span>
                             </div>
                         </button>
@@ -256,7 +257,7 @@ onMounted(() => {
                     <div>
                         <dt class="text-xs text-muted-foreground">{{ t("settings.auditKind") }}</dt>
                         <dd class="mt-1">
-                            {{ auditEntryTypeLabel(widenTranslate(t), selectedEntry) }}
+                            {{ auditEntryTypeLabel(runtimeT, selectedEntry) }}
                         </dd>
                     </div>
                     <div>

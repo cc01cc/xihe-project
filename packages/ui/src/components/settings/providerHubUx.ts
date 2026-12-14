@@ -1,9 +1,7 @@
 import type { ProviderConnection } from "../../types/providerConnection";
 import type { CredentialSummary } from "../../types";
 import { presentCauseError, problemDetailText } from "../../lib/errorMessages";
-
-/** vue-i18n 的 `t` 与本模块只需要的最窄签名（避免把 Composer 的整套重载带进来）。 */
-export type Translate = (key: string, named?: Record<string, unknown>) => string;
+import type { RuntimeTranslate, TypedTranslate } from "../../i18n/useT";
 
 /**
  * 连接列表/详情的展示词表。
@@ -11,7 +9,7 @@ export type Translate = (key: string, named?: Record<string, unknown>) => string
  * <p>从 `ProviderHub.vue`（2844 行的存量热点）迁出，避免本卡新增行为继续把该文件涨大；
  * 函数签名与返回值逐项不变，模板调用点无需改写。</p>
  */
-export function createProviderHubLabels(t: Translate) {
+export function createProviderHubLabels(t: TypedTranslate) {
     function statusLabel(status: ProviderConnection["status"]): string {
         return {
             READY: t("settings.providerHub.statusReady"),
@@ -76,7 +74,7 @@ export function sameProviderConnectionCount(
  * 同 Provider 多连接时，列表行除 label 外必须再给一项可判别信息。
  * 优先用 baseUrl 主机（用户真正用来区分连接的东西），取不到再退回凭据来源。
  */
-export function connectionDiscriminator(t: Translate, connection: ProviderConnection): string {
+export function connectionDiscriminator(t: TypedTranslate, connection: ProviderConnection): string {
     const raw = connection.baseUrl?.trim() ?? "";
     if (raw) {
         try {
@@ -103,7 +101,7 @@ const VERIFY_DETAIL_MAX_LENGTH = 120;
  * 不把英文码当主文案）；另把运维定位必需的两件东西补在括号里：HTTP 状态 + 稳定 code。
  * 后端 `detail` 只取首行并截到 120 字符，避免把整段英文堆进瞬时 toast。</p>
  */
-export function verifyFailureText(t: Translate, cause: unknown, fallback: string): string {
+export function verifyFailureText(t: RuntimeTranslate, cause: unknown, fallback: string): string {
     const presentation = presentCauseError(t, cause, fallback);
     const copy = presentation.copy === t("errors.unknownCode") ? fallback : presentation.copy;
     const problem = (cause as { problem?: { status?: unknown; code?: unknown } } | null | undefined)

@@ -16,7 +16,7 @@ import {
     defaultsLeaves,
 } from "./contextPolicyForm";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
-import type { Translate } from "./configLayerPanelSchemas";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import { LANGUAGE_LABEL_KEY, levelLabel } from "./configLayerPanelSchemas";
 
 /** 生效值展平的落点：`undefined` = 尚未拿到（组件据此维持旧渲染）。 */
@@ -72,7 +72,7 @@ export function composeContextPolicyPayload(
 export function validateJsonFields(
     schema: readonly DomainField[] | undefined,
     body: Record<string, string>,
-    t: Translate,
+    t: RuntimeTranslate,
 ): string | null {
     for (const field of schema ?? []) {
         if (field.type !== "json") continue;
@@ -93,7 +93,7 @@ export interface SummaryInput {
     /** settings store 的当前语言（user-preference 的摘要要它）。 */
     language: keyof typeof LANGUAGE_LABEL_KEY;
     providerDisplayName: (providerId: string) => string;
-    t: Translate;
+    t: RuntimeTranslate;
 }
 
 /** 折叠态摘要行：空串表示「没有可摘要的内容」。 */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Eye, EyeOff } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -191,7 +191,7 @@ async function submit() {
         emit("created", created);
         emit("close");
     } catch (e) {
-        serverErrors.value = { __form: credentialErrorText(e, widenTranslate(t)) };
+        serverErrors.value = { __form: credentialErrorText(e, t) };
         if (!(e instanceof ApiError)) {
             logger.warn("Credential create failed", e);
         }

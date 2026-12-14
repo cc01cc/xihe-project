@@ -4,8 +4,8 @@
  * <p>从 `useProviderConnections` 整段外移：状态仍由 `UseProviderConnectionsInput` 持有，
  * 这里只做「读 input + 调服务」的动作，判据与顺序原样搬家。</p>
  */
-import type { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
+import type { RuntimeTranslate } from "../../../i18n/useT";
 import { logger } from "../../../lib/logger";
 import { ApiError } from "../../../composables/api";
 import {
@@ -25,7 +25,7 @@ import type { UseProviderConnectionsInput } from "./useProviderConnections";
 
 interface PersistenceContext {
     input: UseProviderConnectionsInput;
-    t: ReturnType<typeof useI18n>["t"];
+    t: RuntimeTranslate;
     validateForm: () => boolean;
     load: () => Promise<void>;
     closeForm: () => void;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { AlertTriangle, ShieldCheck } from "@lucide/vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     parseAgentGovernance,
@@ -63,6 +63,7 @@ const props = withDefaults(
  * tool payloads into the UI.
  */
 const t = useT();
+const runtimeT = useRuntimeT();
 const K = "agentPrincipalGovernance." as const;
 
 const state = ref<"idle" | "loading" | "ready" | "forbidden" | "failed">("idle");
@@ -226,7 +227,7 @@ async function load(): Promise<void> {
             return;
         }
         state.value = "failed";
-        failure.value = presentCauseError(widenTranslate(t), cause, t(`${K}loadFailed`));
+        failure.value = presentCauseError(runtimeT, cause, t(`${K}loadFailed`));
     }
 }
 

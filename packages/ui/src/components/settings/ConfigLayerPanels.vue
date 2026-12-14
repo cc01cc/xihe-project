@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     useConfigStore,
     LAYER_DOMAINS,
@@ -64,6 +64,7 @@ const emit = defineEmits<{
 const settings = useSettingsStore();
 const t = useT(),
     configStore = useConfigStore();
+const runtimeT = useRuntimeT();
 
 /**
  * 域名文案**调用时**求值。
@@ -138,9 +139,7 @@ const {
 } = reads;
 
 /** 域 → 控件清单；`t` 在 computed 里读，切语言即重算。 */
-const domainSchemas = computed<Record<string, DomainField[]>>(() =>
-    buildDomainSchemas(widenTranslate(t)),
-);
+const domainSchemas = computed<Record<string, DomainField[]>>(() => buildDomainSchemas(runtimeT));
 
 /** 生效值按域补一次：可见域变了就补（同域只补一次，失败不画）。 */
 watchEffect(() => {
@@ -307,7 +306,7 @@ function generateSummary(domain: string): string {
         entries: configStore.layerConfig[props.layer][domain] || {},
         language: settings.language,
         providerDisplayName,
-        t: widenTranslate(t),
+        t: runtimeT,
     });
 }
 
@@ -320,7 +319,7 @@ const { handleSave, handleReset } = useConfigLayerPanelsSave({
     workspaceId: () => props.workspaceId,
     store: () => configStore,
     settings: () => settings,
-    t: widenTranslate(t),
+    t: runtimeT,
     schemas: () => domainSchemas.value,
     labelOf: domainLabel,
     saving: savingDomains,

@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 
 import { request } from "../../composables/api";
@@ -73,6 +73,7 @@ export function useInstanceMcpRuntime(deps: {
     credentialOptions: Ref<InstanceCredential[]>;
 }) {
     const t = useT();
+    const runtimeT = useRuntimeT();
 
     const nodeRuntime = ref<ManagedNodeRuntimeStatus | null>(null);
     const nodeRuntimeCause = ref<unknown>(null);
@@ -121,7 +122,7 @@ export function useInstanceMcpRuntime(deps: {
     });
     const nodeRuntimeActionFailure = computed(() =>
         presentCauseError(
-            widenTranslate(t),
+            runtimeT,
             nodeRuntimeCause.value,
             t("settings.instanceResources.actionFailed"),
         ),

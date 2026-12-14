@@ -23,7 +23,7 @@ import {
     parseObjectValue,
     valueToText,
 } from "./contextPolicyForm";
-import type { Translate } from "./configLayerPanelSchemas";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import { composeContextPolicyPayload } from "./configLayerPanelDerive";
 
 type ConfigStore = ReturnType<typeof useConfigStore>;
@@ -35,7 +35,7 @@ interface SaveDeps {
     workspaceId: () => string | null | undefined;
     store: () => ConfigStore;
     settings: () => SettingsStore;
-    t: Translate;
+    t: RuntimeTranslate;
     /** 当前层的域 → 字段表（json 校验用）。 */
     schemas: () => Record<string, readonly DomainField[]>;
     labelOf: (domain: string) => string;
@@ -52,7 +52,7 @@ interface SaveDeps {
 function validateJsonFields(
     schema: readonly DomainField[] | undefined,
     body: Record<string, string>,
-    t: Translate,
+    t: RuntimeTranslate,
 ): string | null {
     for (const field of schema ?? []) {
         if (field.type !== "json") continue;

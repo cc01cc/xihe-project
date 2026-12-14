@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogDescription from "../../ui/dialog/DialogDescription.vue";
@@ -99,8 +99,9 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const limitsRef = ref<InstanceType<typeof ConnectionResourceLimits> | null>(null);
-const proxyOptions = computed(() => providerProxyOptions(widenTranslate(t)));
+const proxyOptions = computed(() => providerProxyOptions(t));
 
 function setField(field: keyof ProviderConnectionFormModel, value: string) {
     emit("update:form", field, value);
@@ -160,19 +161,19 @@ defineExpose({
                             props.selectedProvider.displayName
                         }}</strong>
                         <span class="text-xs text-muted-foreground"
-                            >{{ adapterLabel(widenTranslate(t), props.selectedProvider) }} ·
+                            >{{ adapterLabel(t, props.selectedProvider) }} ·
                             {{ props.discoveryLabel }} ·
                             {{
                                 props.editingConnection
                                     ? formatApiType(
                                           props.editingConnection.apiTypeId,
                                           props.editingConnection.apiTypeVersion,
-                                          widenTranslate(t),
+                                          runtimeT,
                                       )
                                     : formatApiType(
                                           props.selectedProvider.defaultApiType.apiTypeId,
                                           props.selectedProvider.defaultApiType.version,
-                                          widenTranslate(t),
+                                          runtimeT,
                                       )
                             }}</span
                         >
@@ -195,13 +196,7 @@ defineExpose({
                                         :key="pair.apiTypeId + '@' + pair.version"
                                         :value="pair.apiTypeId + '@' + pair.version"
                                     >
-                                        {{
-                                            formatApiType(
-                                                pair.apiTypeId,
-                                                pair.version,
-                                                widenTranslate(t),
-                                            )
-                                        }}
+                                        {{ formatApiType(pair.apiTypeId, pair.version, runtimeT) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -219,7 +214,7 @@ defineExpose({
                                 v-for="pair in props.selectedProvider.supportedApiTypes"
                                 :key="'cap-' + pair.apiTypeId + '@' + pair.version"
                             >
-                                {{ formatApiType(pair.apiTypeId, pair.version, widenTranslate(t)) }}
+                                {{ formatApiType(pair.apiTypeId, pair.version, runtimeT) }}
                                 ·
                                 {{
                                     pair.capability?.tools

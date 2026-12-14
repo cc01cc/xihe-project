@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     api,
     type ApiPresetGovernanceAtom,
@@ -165,7 +165,7 @@ async function loadComparison() {
         comparison.value = await api.comparePresetGovernance(props.subjectType, props.subjectId);
     } catch (cause) {
         comparison.value = null;
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
     } finally {
         loading.value = false;
     }
@@ -192,7 +192,7 @@ async function confirmRealign() {
         emit("realigned");
         await loadComparison();
     } catch (cause) {
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
     } finally {
         realigning.value = false;
     }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import type { ProviderConnection } from "../../types/providerConnection";
 import { connectionDiscriminator, sameProviderConnectionCount } from "./providerHubUx";
 
@@ -23,6 +23,6 @@ const visible = computed(
 
 <template>
     <span v-if="visible" class="break-all" data-testid="provider-connection-discriminator">
-        {{ connectionDiscriminator(widenTranslate(t), props.connection) }}
+        {{ connectionDiscriminator(t, props.connection) }}
     </span>
 </template>

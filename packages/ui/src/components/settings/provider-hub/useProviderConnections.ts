@@ -1,6 +1,6 @@
 import { computed, type ComputedRef, type Ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { logger } from "../../../lib/logger";
@@ -127,6 +127,7 @@ export interface UseProviderConnectionsInput {
 export function useProviderConnections(input: UseProviderConnectionsInput) {
     const queryClient = useQueryClient();
     const t = useT();
+    const runtimeT = useRuntimeT();
     const route = useRoute(),
         router = useRouter();
 
@@ -310,14 +311,14 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
 
     const formOps = createProviderConnectionFormOps({
         input,
-        t: widenTranslate(t),
+        t: runtimeT,
         loadCredentialOptions,
     });
     const { closeForm, validateForm } = formOps;
 
     const persistence = createProviderConnectionPersistence({
         input,
-        t: widenTranslate(t),
+        t: runtimeT,
         validateForm,
         load,
         closeForm,

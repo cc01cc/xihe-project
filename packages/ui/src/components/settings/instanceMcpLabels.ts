@@ -1,4 +1,5 @@
 import type { Ref } from "vue";
+import type { TypedTranslate } from "../../i18n/useT";
 import type {
     InstanceCredential,
     InstanceMcpProbeResult,
@@ -10,7 +11,7 @@ import type {
  * 避免两处各写一份 label 漂移。
  */
 export function createInstanceMcpLabels(
-    t: (key: string, params?: Record<string, unknown>) => string,
+    t: TypedTranslate,
     credentialOptions: Ref<InstanceCredential[]>,
     probeResults: Ref<Record<string, InstanceMcpProbeResult>>,
 ) {

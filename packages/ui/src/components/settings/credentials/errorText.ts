@@ -1,10 +1,11 @@
 import { ApiError } from "../../../composables/api";
+import type { TypedTranslate } from "../../../i18n/useT";
 
 /**
  * maps credential API failures onto user-readable text.
  * 401/403/404/409/422 are domain outcomes the credential dialogs surface inline.
  */
-export function credentialErrorText(error: unknown, t: (key: string) => string): string {
+export function credentialErrorText(error: unknown, t: TypedTranslate): string {
     if (error instanceof ApiError) {
         const status = error.problem.status;
         if (status === 401) return t("credentials.errUnauthorized");
@@ -21,7 +22,7 @@ export function credentialErrorText(error: unknown, t: (key: string) => string):
  * reveal failures are domain outcomes (wrong step-up password,
  * rate limit, tier/status gates) — they stay inline in the reveal dialog.
  */
-export function credentialRevealErrorText(error: unknown, t: (key: string) => string): string {
+export function credentialRevealErrorText(error: unknown, t: TypedTranslate): string {
     if (error instanceof ApiError) {
         const { status, code } = error.problem;
         if (code === "CREDENTIAL_REVEAL_STEP_UP_FAILED")

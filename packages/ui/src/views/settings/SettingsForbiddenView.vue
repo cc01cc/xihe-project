@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ShieldAlert } from "@lucide/vue";
 import { formatPermissionAtom } from "../../lib/permissionAtomLabels";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
@@ -42,8 +42,9 @@ const props = withDefaults(
 );
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const backPath = defaultLayerPath("user");
-const atomLabel = computed(() => formatPermissionAtom(props.atom, widenTranslate(t)) || "—");
+const atomLabel = computed(() => formatPermissionAtom(props.atom, runtimeT) || "—");
 </script>
 
 <template>

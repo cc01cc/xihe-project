@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import {
     api,
@@ -48,6 +48,7 @@ interface PersonaRevisionView {
 }
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const K = "agentPrincipalDetail." as const;
 const PERSONA_MAX_LENGTH = 65_536;
 
@@ -74,7 +75,7 @@ function base(): string {
 }
 
 function personaError(cause: unknown, fallback: string): ErrorPresentation {
-    const presentation = presentCauseError(widenTranslate(t), cause, fallback);
+    const presentation = presentCauseError(runtimeT, cause, fallback);
     if (cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_OWNER_MISMATCH") {
         return { ...presentation, copy: t(`${K}ownerMismatch`) };
     }

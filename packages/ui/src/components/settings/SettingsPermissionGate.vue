@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Info, ShieldAlert } from "@lucide/vue";
 import { formatPermissionAtom } from "../../lib/permissionAtomLabels";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
@@ -26,12 +26,13 @@ const props = defineProps<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 
 /**
  * P2-4：正文给「中文权限名 + 机器码」——中文名给用户读，机器码留给支持排查
  * （与 `lib/errorMessages.ts#humanizeErrorCode` 同口径：未知原子回退原码，绝不吞掉）。
  */
-const atomLabel = computed(() => formatPermissionAtom(props.atom, widenTranslate(t)) || "—");
+const atomLabel = computed(() => formatPermissionAtom(props.atom, runtimeT) || "—");
 </script>
 
 <template>

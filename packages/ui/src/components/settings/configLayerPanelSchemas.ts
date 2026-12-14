@@ -6,15 +6,13 @@
  * 所以这里导出的是工厂而不是常量表。</p>
  */
 import type { DomainField } from "./ConfigDomainPanel.vue";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import { SUPPORTED_LOCALES } from "../../i18n/locale";
 import type { Language } from "../../types";
 import { DEFAULTS_PREFIX, defaultsLeaves } from "./contextPolicyForm";
 
 /** schema 行可能带 `max`（渲染侧目前不消费，但保留原有运行时形状）。 */
 export type SchemaField = DomainField & { max?: number };
-
-/** `t()` 的最小形状；调用方传 `useI18n()` 的 `t`，保持响应式。 */
-export type Translate = (key: string, named?: Record<string, unknown>) => string;
 
 /** 语言显示名只有 id → i18n key 映射；清单本体永远是 SUPPORTED_LOCALES。 */
 export const LANGUAGE_LABEL_KEY: Record<Language, string> = {
@@ -31,13 +29,13 @@ export const LOG_LEVEL_LABEL_KEY: Record<string, string> = {
     ERROR: "settings.logLevelError",
 };
 
-export function levelLabel(t: Translate, level: string): string {
+export function levelLabel(t: RuntimeTranslate, level: string): string {
     // CP 的 enum 同时允许大写与小写（logging.json: INFO/info），词表按大写键归一。
     const key = LOG_LEVEL_LABEL_KEY[level.toUpperCase()];
     return key ? t(key) : level;
 }
 
-export function levelOptions(t: Translate): Array<{ label: string; value: string }> {
+export function levelOptions(t: RuntimeTranslate): Array<{ label: string; value: string }> {
     return ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"].map((level) => ({
         label: levelLabel(t, level),
         value: level,
@@ -49,7 +47,7 @@ export function levelOptions(t: Translate): Array<{ label: string; value: string
  * 「true（代码默认）」——用户读不懂；改成「开启 / 关闭」后同一处渲染为「开启（代码默认）」。
  * 值（value）仍是 CP 的 wire 值，展示层单独改词不影响读写语义。
  */
-export function boolOptions(t: Translate): { label: string; value: string }[] {
+export function boolOptions(t: RuntimeTranslate): { label: string; value: string }[] {
     return [
         { label: t("settings.boolValueTrue"), value: "true" },
         { label: t("settings.boolValueFalse"), value: "false" },
@@ -77,13 +75,13 @@ const CTX_POLICY_MAX: Record<string, number> = {
     summaryTimeoutMs: 60000,
 };
 
-function ctxPolicySummaryProviderLabel(t: Translate, value: string): string {
+function ctxPolicySummaryProviderLabel(t: RuntimeTranslate, value: string): string {
     return value === "llm"
         ? t("settings.ctxSummaryProviderLlm")
         : t("settings.ctxSummaryProviderRule");
 }
 
-function ctxPolicyFields(t: Translate): SchemaField[] {
+function ctxPolicyFields(t: RuntimeTranslate): SchemaField[] {
     return defaultsLeaves().map((leaf) => {
         const label = t(`settings.ctx.${leaf.key}`);
         const key = DEFAULTS_PREFIX + leaf.key;
@@ -113,7 +111,7 @@ function ctxPolicyFields(t: Translate): SchemaField[] {
 }
 
 /** 域 → 控件清单。每次 locale 变化都会重新求值，文案跟随语言。 */
-export function buildDomainSchemas(t: Translate): Record<string, SchemaField[]> {
+export function buildDomainSchemas(t: RuntimeTranslate): Record<string, SchemaField[]> {
     return {
         // `model-config` 是 llm-provider + context-policy + api-request-templates 的合并域。
         //  (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，

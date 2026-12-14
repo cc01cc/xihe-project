@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { request } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
@@ -44,7 +44,7 @@ const domains = INSTANCE_DOMAINS;
  * 改用可搜索面板，宽度不再靠调用点 `min-w-*` 覆写。
  */
 const domainOptions = computed<SearchableComboboxOption[]>(() =>
-    domains.map((item) => ({ value: item, label: configDomainLabel(widenTranslate(t), item) })),
+    domains.map((item) => ({ value: item, label: configDomainLabel(runtimeT, item) })),
 );
 const domain = ref<ConfigDomain>("rag");
 const catalog = ref<ConfigLockCatalog | null>(null);
@@ -72,12 +72,12 @@ const selectedKey = computed(
     () => catalog.value?.keys.find((row) => row.key === selected.value) ?? null,
 );
 const selectedKeyLabel = computed(() =>
-    selectedKey.value ? configKeyLabel(widenTranslate(t), selectedKey.value.key) : "",
+    selectedKey.value ? configKeyLabel(runtimeT, selectedKey.value.key) : "",
 );
 const lockedCount = computed(() => catalog.value?.keys.filter((row) => row.locked).length ?? 0);
 
 function keyLabel(row: ConfigLockKey): string {
-    return configKeyLabel(widenTranslate(t), row.key);
+    return configKeyLabel(runtimeT, row.key);
 }
 
 async function load() {

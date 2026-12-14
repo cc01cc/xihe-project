@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import type { ConfigLayer } from "../../stores/config";
 import {
@@ -61,6 +61,7 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 const t = useT();
+const runtimeT = useRuntimeT();
 const statusLabel = (status: string | null | undefined) =>
     status === "published"
         ? t("resources.modelTemplates.statusPublished")
@@ -122,7 +123,7 @@ function isBuiltinRow(item: RequestTemplate): boolean {
 }
 /** 内置行显示名：按 API Type 的本地化短名重建，不直出 CP 的英文名或 wire 串。 */
 function builtinBaseName(item: RequestTemplate): string {
-    return formatApiType(item.apiTypeId, null, widenTranslate(t));
+    return formatApiType(item.apiTypeId, null, runtimeT);
 }
 const latest = computed(() => {
     const result = new Map<string, RequestTemplate>();
@@ -501,7 +502,7 @@ async function save(publish: boolean) {
                                     :disabled="!builtinForType(type)"
                                 >
                                     <span class="min-w-0 flex-1 truncate">
-                                        {{ formatApiType(type.apiTypeId, null, widenTranslate(t)) }}
+                                        {{ formatApiType(type.apiTypeId, null, runtimeT) }}
                                     </span>
                                     <span
                                         v-if="!builtinForType(type)"
@@ -513,9 +514,7 @@ async function save(publish: boolean) {
                             </SelectContent>
                         </Select>
                     </div>
-                    <span v-else>{{
-                        formatApiType(selected.apiTypeId, null, widenTranslate(t))
-                    }}</span>
+                    <span v-else>{{ formatApiType(selected.apiTypeId, null, runtimeT) }}</span>
                     <Select
                         v-if="!canSelectDraftType"
                         :model-value="String(selected?.version ?? '')"

@@ -8,6 +8,7 @@ import { computed } from "vue";
 import type { Ref } from "vue";
 import { toast } from "vue-sonner";
 import { api } from "../../composables/api";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 import type { AgentRoleBinding } from "../../composables/api";
 
@@ -19,7 +20,7 @@ interface RolesExecContext {
         execToggle: boolean;
         execToggleEditable: boolean;
     };
-    t: (key: string, ...args: unknown[]) => string;
+    t: RuntimeTranslate;
     K: string;
     roles: Ref<AgentRoleBinding[] | null>;
     rolesError: Ref<ErrorPresentation | null>;

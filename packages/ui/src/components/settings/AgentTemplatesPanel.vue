@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { api, ApiError, type AgentTemplateSummary, request } from "../../composables/api";
 import { presentCauseError } from "../../lib/errorMessages";
 import { validateField } from "../../lib/formValidation";
@@ -45,6 +45,7 @@ const props = withDefaults(
 );
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const templates = ref<TemplateRow[]>([]);
 const listState = ref<LoadState>("loading");
 const listError = ref("");
@@ -92,7 +93,7 @@ function errorCopy(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError && cause.problem.status === 403) {
         return t("settings.errorSurface.forbidden");
     }
-    const presentation = presentCauseError(widenTranslate(t), cause, fallback);
+    const presentation = presentCauseError(runtimeT, cause, fallback);
     return presentation.code ? `${presentation.copy}（${presentation.code}）` : presentation.copy;
 }
 

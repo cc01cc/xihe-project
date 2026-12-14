@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { validateField } from "../../lib/formValidation";
 import { toast } from "vue-sonner";
@@ -120,7 +120,7 @@ function canOpenClassifyForm(face: PolicyToolFaceView): boolean {
 
 /** 工具面页是**诊断面** ⇒ 走统一入口拿「可读文案 + 可选技术详情」（折叠显示）。 */
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(widenTranslate(t), cause, fallback);
+    return presentCauseError(runtimeT, cause, fallback);
 }
 
 async function selectScope(scope: PolicyToolFaceQueryScope) {
@@ -361,9 +361,7 @@ onMounted(async () => {
                             >
                                 <span :data-testid="`settings-tool-face-action-class-${face.tool}`">
                                     {{ t("settings.toolFacesActionClass") }}:
-                                    <span>{{
-                                        actionLabel(face.actionClass, widenTranslate(t))
-                                    }}</span>
+                                    <span>{{ actionLabel(face.actionClass, runtimeT) }}</span>
                                 </span>
                                 <span :data-testid="`settings-tool-face-shape-${face.tool}`">
                                     {{ t("settings.toolFacesShape") }}:

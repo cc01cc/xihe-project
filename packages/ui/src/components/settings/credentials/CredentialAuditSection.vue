@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { api, ApiError } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
@@ -59,7 +59,7 @@ async function load() {
     } catch (e) {
         references.value = [];
         events.value = [];
-        error.value = credentialErrorText(e, widenTranslate(t));
+        error.value = credentialErrorText(e, t);
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load credential references/events", e);
         }

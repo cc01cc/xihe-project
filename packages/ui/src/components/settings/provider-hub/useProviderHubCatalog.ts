@@ -7,6 +7,7 @@
  */
 import { computed, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
+import type { TypedTranslate } from "../../../i18n/useT";
 import { chatModelNamesOf } from "../../../services/providerConnectionService";
 import type { CatalogModel, ProviderCatalog } from "../../../types/provider";
 import type { ProviderConnection, ProviderDefinition } from "../../../types/providerConnection";
@@ -37,7 +38,7 @@ export interface ProviderHubCatalogInput {
     modelsError: Ref<boolean>;
     paramDrafts: Record<string, ModelParamDraft | undefined>;
     storedModelParams: ComputedRef<Record<string, StoredModelParam>>;
-    t: (key: string) => string;
+    t: TypedTranslate;
     loadModels: () => Promise<void>;
 }
 

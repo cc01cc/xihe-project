@@ -7,6 +7,7 @@
 import { watch } from "vue";
 import type { ComputedRef, Ref } from "vue";
 import { toast } from "vue-sonner";
+import type { RuntimeTranslate } from "../../i18n/useT";
 import { api, type AgentPrincipalUpdateBody } from "../../composables/api";
 import type { ErrorPresentation } from "../../lib/errorMessages";
 import type { DelegationPolicyValue } from "./delegationPolicyValue";
@@ -39,7 +40,7 @@ interface DrawerProps {
 
 export interface ActionsContext {
     props: DrawerProps;
-    t: (key: string, ...args: unknown[]) => string;
+    t: RuntimeTranslate;
     K: string;
     emit(event: "changed", payload: unknown): void;
     modelDraft: ModelDraft;

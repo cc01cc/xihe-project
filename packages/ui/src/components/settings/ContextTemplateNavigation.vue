@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import type { ConfigLayer } from "../../stores/config";
 import type { RequestTemplate } from "./contextTemplatesModel";
@@ -22,6 +22,7 @@ const emit = defineEmits<{
     copy: [item: RequestTemplate];
 }>();
 const t = useT();
+const runtimeT = useRuntimeT();
 
 const statusLabel = (status: string | null | undefined) =>
     status === "published"
@@ -33,7 +34,7 @@ function isBuiltinRow(item: RequestTemplate): boolean {
 }
 
 function builtinBaseName(item: RequestTemplate): string {
-    return formatApiType(item.apiTypeId, null, widenTranslate(t));
+    return formatApiType(item.apiTypeId, null, runtimeT);
 }
 
 function builtinDisplayName(item: RequestTemplate): string {

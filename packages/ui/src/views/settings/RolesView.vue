@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     api,
     type ApiPreset,
@@ -55,6 +55,7 @@ import {
  * </ol>
  */
 const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const queryClient = useQueryClient();
 /**
@@ -162,7 +163,7 @@ async function submitEditor(payload: ApiPresetWrite) {
         await queryClient.invalidateQueries({ queryKey: rbacQueryKeys.all });
         await loadAll();
     } catch (cause) {
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
     } finally {
         saving.value = false;
     }
@@ -181,7 +182,7 @@ async function confirmDelete() {
         await loadAll();
     } catch (cause) {
         // ROLE_IN_USE / SYSTEM_ROLE_IMMUTABLE stay on the page as localized copy — never the detail.
-        error.value = presetErrorMessage(cause, widenTranslate(t));
+        error.value = presetErrorMessage(cause, runtimeT);
         deleteTarget.value = null;
     } finally {
         deleting.value = false;

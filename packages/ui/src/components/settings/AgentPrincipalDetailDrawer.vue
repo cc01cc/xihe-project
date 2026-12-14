@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { RotateCcw } from "@lucide/vue";
 import { ApiError } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
@@ -155,6 +155,7 @@ const emit = defineEmits<{
 }>();
 
 const t = useT();
+const runtimeT = useRuntimeT();
 const K = "agentPrincipalDetail." as const;
 
 const configStore = useConfigStore();
@@ -181,7 +182,7 @@ let loadRolesRef: () => Promise<void> = async () => undefined;
 
 const draftState = useAgentPrincipalDetailDraftState({
     props,
-    t: widenTranslate(t),
+    t: runtimeT,
     K,
     chatConnections,
     resolveConnectionId,
@@ -244,7 +245,7 @@ const {
     setExecGrant,
 } = useAgentPrincipalRolesExec({
     props,
-    t: widenTranslate(t),
+    t: runtimeT,
     K,
     roles,
     rolesError,
@@ -360,7 +361,7 @@ const memoryTypesMissing = computed(() => {
  * 你不是它的创建者），一句通用兜底等于让用户去猜。码与技术详情保持原样（可复制给支持）。
  */
 function sectionError(cause: unknown, fallback: string): ErrorPresentation {
-    const presentation = presentCauseError(widenTranslate(t), cause, fallback);
+    const presentation = presentCauseError(runtimeT, cause, fallback);
     const code = cause instanceof ApiError ? cause.problem.code : undefined;
     switch (code) {
         case "GUARD_MODEL_INTENT_IMMUTABLE":
@@ -425,7 +426,7 @@ const actionCtx: ActionsContext = {
     disabling,
     disableError,
     disableConfirmOpen,
-    t: widenTranslate(t),
+    t: runtimeT,
     K,
     emit,
 };

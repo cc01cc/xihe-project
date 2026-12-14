@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useT, widenTranslate } from "@/i18n/useT";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Info, Plug, Plus } from "@lucide/vue";
 
@@ -78,7 +78,7 @@ const {
     loadNodeRuntime,
     loadNodeProxy,
 } = runtime;
-const labels = createInstanceMcpLabels(widenTranslate(t), credentialOptions, probeResults);
+const labels = createInstanceMcpLabels(t, credentialOptions, probeResults);
 
 const countLabel = computed(() =>
     t("settings.instanceResources.mcp.count", { count: servers.value.length }),
