@@ -3,17 +3,17 @@
   "generatedAt": "2026-12-14",
   "totals": {
     "path:machine": 61,
-    "ledger:PLAN": 468,
-    "ledger:T": 79,
+    "ledger:PLAN": 462,
+    "ledger:T": 78,
     "ledger:D": 176,
-    "ledger:task": 1691,
+    "ledger:task": 1699,
     "ledger:BL": 87,
     "design:D": 50,
-    "path:private": 9,
+    "path:private": 7,
     "ledger:CP": 1,
     "design:P": 2,
     "filename:ledger": 3,
     "filename:decision": 1
   },
-  "digest": "sha256:32035f7e8682b1cc8e6b56572921e632a90ca3ff8bee3a286c67a7feb78517e7"
+  "digest": "sha256:1113f609a856ac913cd7f421096c6878d0a7fbe8318bcf5d2710f8536025e990"
 }
