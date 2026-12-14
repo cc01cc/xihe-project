@@ -1,4 +1,4 @@
-import type { RuntimeTranslate } from "@/i18n/useT";
+import type { RuntimeTranslate } from "../i18n/useT";
 
 /**
  * Localized copy for a stable Problem/SSE error code.

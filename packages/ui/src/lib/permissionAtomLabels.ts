@@ -1,4 +1,4 @@
-import type { RuntimeTranslate } from "@/i18n/useT";
+import type { RuntimeTranslate } from "../i18n/useT";
 
 /**
  * 能力原子（capability atom）是 CP 授权层的机器标识，形如

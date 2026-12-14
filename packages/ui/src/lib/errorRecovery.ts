@@ -1,4 +1,4 @@
-import type { RuntimeTranslate } from "@/i18n/useT";
+import type { RuntimeTranslate } from "../i18n/useT";
 
 /**
  * The single action contract for recoverable chat errors.

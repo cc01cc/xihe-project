@@ -1,4 +1,4 @@
-import type { RuntimeTranslate } from "@/i18n/useT";
+import type { RuntimeTranslate } from "../i18n/useT";
 
 /**
  * API Type 是 CP 目录（`/api-input-types`）里的技术标识，形如

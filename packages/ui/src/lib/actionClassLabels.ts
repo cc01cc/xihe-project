@@ -10,7 +10,7 @@
  * 没登记再查动作动词词表（`read`/`write`/…）；两者都不命中就回退原码 ——
  * 诚实优先，不猜、不编名字。</p>
  */
-import type { RuntimeTranslate } from "@/i18n/useT";
+import type { RuntimeTranslate } from "../i18n/useT";
 
 import { formatPermissionAtom } from "./permissionAtomLabels";
 
