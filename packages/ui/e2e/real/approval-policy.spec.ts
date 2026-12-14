@@ -120,7 +120,7 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     // 2026-12-14 已把本用例从 native `<select>` 语义改到 reka `Select` 适配层（H1 根因：产品控件
     // 没有 DOM value，`selectOption()` / `toHaveValue()` 因此永远不可能通过）。剩下的未证实项只有
     // 「reload 后 workspace 层该字段是否填充」——2026-10-29 的读数是 20s 仍为空而 API 读回 `auto`，
-    // 需要真栈窗口复跑确认。真栈验收命令见 `internal/A03-xihe/tasks/active/task-2324.md`。
+    // 需要真栈窗口复跑确认（公共仓不引用私有卡账；卡面判据在内部登记）。
     test.skip(
         true,
         "BL-144: 已改用 reka Select 适配层；待真栈复核 reload 后 workspace 层 approval-policy 触发器是否填充（API 读回 auto，2026-10-29 读数为空）",

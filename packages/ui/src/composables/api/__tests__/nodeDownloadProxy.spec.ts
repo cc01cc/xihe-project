@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeNodeDownloadProxy } from "../nodeDownloadProxy";
 
 /**
- * `GET/PUT /api/v1/instance/mcp/runtimes/node/proxy` 的载荷兜底（task-2322）。
+ * `GET/PUT /api/v1/instance/mcp/runtimes/node/proxy` 的载荷兜底。
  *
  * <p>现场：桩/CP 少给一个 `noProxy` 时，`loadNodeProxy` 里的 `noProxy.join(", ")` 与卡片渲染期的
  * `nodeProxy.noProxy.length` 会抛未处理异常，整页（管理员的下载安装入口）在渲染期炸掉。

@@ -49,7 +49,7 @@ export interface NodeDownloadProxyView {
 
 /**
  * 取一次下载代理视图并规范化：本文件三个入口（GET /proxy、PUT /proxy/entry、PUT /proxy）
- * 都按「字段必有」往下用，规范化集中在这一处，避免每个调用点各写一遍兜底（task-2322）。
+ * 都按「字段必有」往下用，规范化集中在这一处，避免每个调用点各写一遍兜底。
  */
 async function requestNodeProxy(input: string, init?: RequestInit): Promise<NodeDownloadProxyView> {
     return normalizeNodeDownloadProxy(await request<unknown>(input, init));
@@ -226,7 +226,7 @@ export function useInstanceMcpRuntime(deps: {
         nodeProxyCause.value = null;
         try {
             // 先规范化再往下用：视图与下面的 entry 装配都按「字段必有」写，直接吃原始载荷会在
-            // 字段缺失时于渲染期抛 `Cannot read properties of undefined`（task-2322）。
+            // 字段缺失时于渲染期抛 `Cannot read properties of undefined`。
             nodeProxy.value = await requestNodeProxy(`${NODE_RUNTIME_PATH}/proxy`);
             nodeProxyMode.value = modeFromSelection(
                 nodeProxy.value.instanceDefaultSelection ?? nodeProxy.value.selection,

@@ -13,7 +13,7 @@ export const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const DEFAULT_UI_ROOT = path.resolve(HERE, "..");
 
 /**
- * 存量基线：已清零（SH3/SH4/SH5 全部按真实面修掉，见 task-4 交付回执）。
+ * 存量基线：已清零（SH3/SH4/SH5 全部按真实面修掉，基线条目清空即零容忍）。
  *
  * 保留空表而不是删字段：门用同一条 `compareBaseline` 逻辑判「新增即红 / 存量只减」，
  * 空表即零容忍，任何新违规都会以 added 红出来；reviewBy 留在未来日期只为兼容门的字段读取，
